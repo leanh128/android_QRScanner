@@ -1,103 +1,93 @@
 package com.vn.qrscanner.features.scanner
 
-import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.os.Bundle
-import android.os.Parcel
-import android.os.Parcelable
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.IntentCompat
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.viewpager2.adapter.FragmentStateAdapter
+import androidx.viewpager2.widget.ViewPager2
 import com.google.android.gms.ads.AdRequest
 import com.vn.qrscanner.R
 import com.vn.qrscanner.databinding.ActivityScanResultBinding
-import com.vn.qrscanner.extensions.isLink
-import com.vn.qrscanner.extensions.toWebUri
+import com.vn.qrscanner.features.scanner.result.ResultPage
+import com.vn.qrscanner.features.scanner.result.ScanResultsViewModel
+import com.vn.qrscanner.features.scanner.result.TextResultFragment
+import com.vn.qrscanner.features.scanner.result.UrlResultFragment
+import com.vn.qrscanner.features.scanner.result.WifiResultFragment
+import com.vn.qrscanner.utils.QrCodeType
 import com.vn.qrscanner.utils.TempPreviewFileUtils
+import kotlinx.coroutines.launch
 
-data class ScanResultItem(
-    val result: String,
-    val previewPath: String? = null
-) : Parcelable {
-    constructor(parcel: Parcel) : this(
-        parcel.readString() ?: "",
-        parcel.readString()
-    )
-
-    override fun writeToParcel(parcel: Parcel, flags: Int) {
-        parcel.writeString(result)
-        parcel.writeString(previewPath)
-    }
-
-    override fun describeContents(): Int = 0
-
-    companion object CREATOR : Parcelable.Creator<ScanResultItem> {
-        override fun createFromParcel(parcel: Parcel): ScanResultItem {
-            return ScanResultItem(parcel)
-        }
-
-        override fun newArray(size: Int): Array<ScanResultItem?> {
-            return arrayOfNulls(size)
-        }
-    }
-}
-
+/**
+ * Hosts the toolbar, the ad, and a pager with one result fragment per scanned code, chosen by
+ * the code's type. A "n / total" indicator sits on top when there is more than one result.
+ */
 class ScanResultActivity : AppCompatActivity() {
-    private var resultItem: ScanResultItem? = null
+
     private lateinit var binding: ActivityScanResultBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityScanResultBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.adView.loadAd(AdRequest.Builder().build())
-        readIntentData()
-        TempPreviewFileUtils.clearCache(this, resultItem?.previewPath)
-        initViews()
-    }
-
-    private fun initViews() {
         binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        resultItem?.let { item ->
-            binding.tvResult.text = item.result
-            item.previewPath?.let { path ->
-                val bitmap = BitmapFactory.decodeFile(path)
-                binding.ivPreview.setImageBitmap(bitmap)
+        binding.adView.loadAd(AdRequest.Builder().build())
+
+        val viewModel = ViewModelProvider(this)[ScanResultsViewModel::class.java]
+        if (viewModel.pages.isEmpty()) {
+            finish()
+            return
+        }
+        TempPreviewFileUtils.clearCache(this, viewModel.previewPaths)
+
+        binding.pager.adapter = ResultPagerAdapter(this, viewModel.pages)
+        binding.pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) = viewModel.onPageSelected(position)
+        })
+
+        val total = viewModel.pages.size
+        binding.tvPageIndicator.visibility = if (total > 1) View.VISIBLE else View.GONE
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.currentIndex.collect { index ->
+                    binding.tvPageIndicator.text =
+                        getString(R.string.result_page_indicator, index + 1, total)
+                    if (binding.pager.currentItem != index) {
+                        binding.pager.setCurrentItem(index, false)
+                    }
+                }
             }
-            binding.btnAction.text = getString(
-                if (item.result.isLink()) R.string.button_open_link else android.R.string.search_go
-            )
-            binding.btnAction.setOnClickListener { handleResultAction(item.result) }
-            binding.layoutResult.setOnClickListener { handleResultAction(item.result) }
         }
     }
 
-    private fun readIntentData() {
-        resultItem = IntentCompat.getParcelableExtra(intent, ARG_RESULT, ScanResultItem::class.java)
-    }
+    private class ResultPagerAdapter(
+        activity: FragmentActivity,
+        private val pages: List<ResultPage>
+    ) : FragmentStateAdapter(activity) {
 
-    private fun handleResultAction(result: String) {
-        result.takeIf { it.isNotEmpty() }
-            ?.run {
-                val isUrl = isLink()
-                startActivity(Intent().apply {
-                    action = if (isUrl) Intent.ACTION_VIEW else Intent.ACTION_WEB_SEARCH
-                    if (isUrl) {
-                        data = toWebUri()
-                    } else {
-                        putExtra(SearchManager.QUERY, result)
-                    }
-                })
+        override fun getItemCount() = pages.size
+
+        override fun createFragment(position: Int): Fragment {
+            val page = pages[position]
+            return when (page.type) {
+                is QrCodeType.Wifi -> WifiResultFragment.newInstance(page.item)
+                is QrCodeType.Url -> UrlResultFragment.newInstance(page.item)
+                is QrCodeType.Text -> TextResultFragment.newInstance(page.item)
             }
+        }
     }
 
     companion object {
-        private const val ARG_RESULT = "scan.result"
-
-        fun showResultActivity(context: Context, item: ScanResultItem) {
+        fun showResultActivity(context: Context, items: List<ScanResultItem>) {
             val intent = Intent(context, ScanResultActivity::class.java)
-            intent.putExtra(ARG_RESULT, item)
+            intent.putParcelableArrayListExtra(ScanResultsViewModel.ARG_RESULTS, ArrayList(items))
             context.startActivity(intent)
         }
     }

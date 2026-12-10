@@ -1,7 +1,12 @@
 package com.vn.qrscanner.features.scanner
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -30,11 +35,11 @@ import com.vn.qrscanner.databinding.ActivityScanBinding
 import com.vn.qrscanner.extensions.decodeBitmap
 import com.vn.qrscanner.extensions.hasPermission
 import com.vn.qrscanner.features.generator.QRGeneratorActivity
-import com.vn.qrscanner.utils.ScannerBitmapUtils
 import com.vn.qrscanner.utils.TempPreviewFileUtils
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.dm7.barcodescanner.core.CameraFrame
 import me.dm7.barcodescanner.core.CameraView
 import java.util.concurrent.TimeUnit
 
@@ -48,9 +53,20 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
     private var camera: Camera? = null
     private var cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
     private var isFlashOn = false
-    private var lastPreviewFrame: ByteArray? = null
-    private var lastFrameWidth = 0
-    private var lastFrameHeight = 0
+
+    private val sensorManager by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager }
+    private val accelerometer by lazy { sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) }
+
+    /** Feeds the accelerometer to the view model, which waits for a still phone before decoding. */
+    private val accelerometerListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val (x, y, z) = event.values
+            // Sensor timestamps are nanoseconds on the elapsedRealtime clock.
+            viewModel.onAccelerometerSample(x, y, z, event.timestamp / 1_000_000L)
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
 
     private val galleryLauncher =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -167,31 +183,22 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
     }
 
     private fun handleScanResult(state: ScanResultState.Success) {
-        val previewBitmap = if (state.bitmap != null) {
-            ScannerBitmapUtils.cropBitmap(state.bitmap, state.result)
-        } else {
-            lastPreviewFrame?.let { data ->
-                ScannerBitmapUtils.cropResultPreview(data, lastFrameWidth, lastFrameHeight, state.result)
-            }
+        // One fresh cache for the whole batch; each preview is saved without touching the others.
+        TempPreviewFileUtils.clearCache(this)
+        val items = state.items.map { scanned ->
+            val previewPath = scanned.preview?.let { TempPreviewFileUtils.saveBitmapToCache(this, it) }
+            ScanResultItem(scanned.text.orEmpty(), previewPath)
         }
-        
-        val previewPath = previewBitmap?.let { 
-            TempPreviewFileUtils.saveBitmapToCache(this, it)
-        }
-        val resultItem = ScanResultItem(state.result.text, previewPath)
 
         cameraProvider?.unbindAll()
         viewModel.resetResult()
-        ScanResultActivity.showResultActivity(this@ScanActivity, resultItem)
+        ScanResultActivity.showResultActivity(this@ScanActivity, items)
     }
 
 
-    override fun onPreviewFrame(data: ByteArray, width: Int, height: Int) {
-        lastPreviewFrame = data
-        lastFrameWidth = width
-        lastFrameHeight = height
-        val framingRect = viewBinding.scannerCamera.getFramingRectInPreview(width, height)
-        viewModel.decodeFrame(data, width, height, framingRect)
+    override fun onPreviewFrame(frame: CameraFrame) {
+        val framingRect = viewBinding.scannerCamera.getFramingRectInPreview(frame.width, frame.height)
+        viewModel.onCameraFrame(frame, framingRect)
     }
 
     private fun initView() {
@@ -205,6 +212,8 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
             } else {
                 CameraSelector.DEFAULT_BACK_CAMERA
             }
+            // Frames from the other camera have nothing to do with the current attempt.
+            viewModel.resumeScanning()
             startCamera()
         }
 
@@ -285,10 +294,20 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
 
     override fun onResume() {
         super.onResume()
+        val hasSensor = accelerometer != null &&
+            sensorManager.registerListener(accelerometerListener, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+        viewModel.setMotionSensorAvailable(hasSensor)
         if (hasPermission(Manifest.permission.CAMERA)) {
             viewModel.resumeScanning()
             startCamera()
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sensorManager.unregisterListener(accelerometerListener)
+        // Leaving the screen mid-scan drops the attempt; onResume starts a fresh one.
+        viewModel.pauseScanning()
     }
 
     override fun onStop() {
