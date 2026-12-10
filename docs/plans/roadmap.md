@@ -1,7 +1,7 @@
 # Roadmap: finishing the multiple-scan feature
 
 Goal: release the scanner that reads several codes at once, waits for a steady and sharp view, and can join a scanned Wi-Fi network, on top of v3.1 (versionCode 11).
-Status at merge commit 7038bfd: **code merged and building, unit tests green (55), not verified on any device, not tuned, not releasable yet.**
+Status: **code merged and building, unit tests green (58), lint 0 errors, R1 code fixes done except B2 (needs the user's OK); not verified on any device, not tuned, not releasable yet.**
 Findings behind the steps are in `docs/plans/backlog.md` (B-ids). Update this file after every step (rule 9): tick the box, add what you learned, never leave stale status.
 
 ## What is in place
@@ -9,18 +9,18 @@ Findings behind the steps are in `docs/plans/backlog.md` (B-ids). Update this fi
 - [x] Result pager with link / Wi-Fi / text pages, Wi-Fi connect for API 28, 29, 30+ (`docs/features/results/`, ADR 0002).
 - [x] Gallery scan returns all codes of a picture (ML Kit, ZXing multi fallback).
 - [x] In-app toasts, per-type fragments and ViewModels, `WifiGateway` seam.
-- [x] Tests for the pure rules and ViewModels (55). Debug logging for tuning (`ScanLog`).
+- [x] Tests for the pure rules and ViewModels (58). Debug logging for tuning (`ScanLog`).
 - [x] Translations of all new strings in de, es, fr, ja (key parity and placeholders checked at merge time).
 
 ## Steps to finish (in this order)
 Each step ends with: tests green, docs updated, a small commit (`fix:`/`feat:`/`test:`/`docs:`).
 
 ### R1. Make it safe to ship (code, no device needed)
-- [ ] B1 lint error in `WifiUtil.connectLegacy` (permission check / `SecurityException`); `gradlew :app:lintDebug` has no errors.
-- [ ] B5 rethrow `CancellationException` in `BarcodeDecoder` and `ScanViewModel`.
-- [ ] B6 fallback when the accelerometer delivers no samples (+ unit test).
-- [ ] B3 move all hard-coded text to `strings.xml` in 5 languages (+ use the in-app toasts).
-- [ ] B4 keep scanning paused while a gallery picture is being decoded.
+- [x] B1 lint error in `WifiUtil.connectLegacy`: saved networks are listed only with location permission (`findConfiguredNetworkId`); `lintDebug` has 0 errors.
+- [x] B5 `CancellationException` rethrown in `BarcodeDecoder` and `ScanViewModel`.
+- [x] B6 silent accelerometer counts as stable after 1 s (`MotionStabilityDetector.isSilent`, 3 unit tests).
+- [x] B3 hard-coded text moved to `strings.xml` in 5 languages (using the in-app toasts everywhere stays in the backlog, low).
+- [x] B4 camera stays paused while a gallery picture is handled (`onPictureSelected`/`onPictureFailed`; not unit tested until R3 gives `ScanViewModel` a seam, check on a device in R2).
 - [ ] B2 trim permissions with the user's OK (`maxSdkVersion="29"` on location, drop unused), update `docs/requirements/platforms.md`.
 
 ### R2. Verify and tune on devices (needs a phone; the user decides what is installed where)

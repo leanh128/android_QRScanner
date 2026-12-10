@@ -36,6 +36,7 @@ import com.vn.qrscanner.extensions.decodeBitmap
 import com.vn.qrscanner.extensions.hasPermission
 import com.vn.qrscanner.features.generator.QRGeneratorActivity
 import com.vn.qrscanner.utils.TempPreviewFileUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,6 +72,8 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
     private val galleryLauncher =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
             if (uri != null) {
+                // Before onResume runs, so the camera does not restart under the picture.
+                viewModel.onPictureSelected()
                 decodeFromUri(uri)
             } else {
                 viewModel.resumeScanning()
@@ -84,7 +87,7 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
             viewModel.resumeScanning()
             startCamera()
         } else {
-            Toast.makeText(this, "Camera permission is required", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.toast_camera_permission_required, Toast.LENGTH_SHORT).show()
             finish()
         }
     }
@@ -125,11 +128,7 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
                             handleScanResult(state)
                         }
                         is ScanResultState.GalleryError -> {
-                            Toast.makeText(
-                                this@ScanActivity,
-                                "No QR code found in the image",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            Toast.makeText(this@ScanActivity, R.string.toast_no_code_in_image, Toast.LENGTH_SHORT).show()
                             viewModel.resumeScanning()
                             viewModel.resetResult()
                         }
@@ -273,15 +272,15 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
                 val bitmap = uri.decodeBitmap(this@ScanActivity)
                     ?: throw Exception("Failed to decode bitmap")
                 viewModel.decodeBitmap(bitmap)
+            } catch (e: CancellationException) {
+                // The screen went away while loading: do not leave the camera paused for good.
+                viewModel.onPictureFailed()
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to decode image from gallery", e)
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        this@ScanActivity,
-                        "Failed to load image",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    viewModel.resumeScanning()
+                    Toast.makeText(this@ScanActivity, R.string.toast_image_load_failed, Toast.LENGTH_SHORT).show()
+                    viewModel.onPictureFailed()
                 }
             }
         }

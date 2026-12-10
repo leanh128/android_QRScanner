@@ -11,7 +11,7 @@ CameraView (CameraX ImageAnalysis 1280x960 target, KEEP_ONLY_LATEST, own single-
   -> ScanActivity.handleScanResult: clear cache, save one preview per item (TempPreviewFileUtils), unbind camera, resetResult -> ScanResultActivity.showResultActivity(items)
 SensorManager accelerometer (SENSOR_DELAY_GAME) -> ScanActivity -> ScanViewModel.onAccelerometerSample -> MotionStabilityDetector
 ```
-Gallery: `galleryLauncher` (`GetContent("image/*")`) -> `decodeFromUri` (IO, `Uri.decodeBitmap` scaled to 1280) -> `ScanViewModel.decodeBitmap` (pauses scanning, `BarcodeDecoder.decodeBitmapAll`, `ScanCleaner.clean`) -> `Success(items)` or `GalleryError`.
+Gallery: `galleryLauncher` (`GetContent("image/*")`) -> `decodeFromUri` (IO, `Uri.decodeBitmap` scaled to 1280) -> `ScanViewModel.decodeBitmap` (`onPictureSelected`: pauses scanning, `BarcodeDecoder.decodeBitmapAll`, `ScanCleaner.clean`) -> `Success(items)` or `GalleryError`.
 
 ## Phases (`ScanViewModel`)
 `WAITING_FOR_STABLE` -> `SCANNING` -> `COLLECTING` -> `PROCESSING` -> result (then `isScanningPaused` until the activity resumes).
@@ -23,6 +23,9 @@ Gallery: `galleryLauncher` (`GetContent("image/*")`) -> `decodeFromUri` (IO, `Ur
 - Frame gate before any copy: `CameraFrame.sharpness(framingRect) >= MIN_SHARPNESS` (50). `toNv21()` (full copy + rotation) only happens for frames that will be decoded or stored.
 - All mutable state is guarded by `lock` (analysis thread, sensor thread, main thread and coroutines meet there); decoding and copying happen outside it.
 - Pause/resume: `ScanActivity.onPause` -> `pauseScanning` (= `startOver`), `onResume` and camera switch -> `resumeScanning`.
+- Gallery: `galleryLauncher` calls `onPictureSelected` (sets `isPictureInProgress`, which makes `resumeScanning` a no-op) before `onResume` can run; `decodeBitmap` clears it before publishing the result, `onPictureFailed` clears it and resumes (load error, or the screen was destroyed while loading).
+- Silent sensor: `setMotionSensorAvailable(available, now)` records when the listener was registered; `nextAction` treats the phone as stable when `MotionStabilityDetector.isSilent(now, since)` (no sample for `SILENT_TIMEOUT_MS` = 1000 ms).
+- Cancellation: `decodeRaw`, `decodeBitmap` and the `BarcodeDecoder` ML Kit helpers rethrow `CancellationException`.
 
 ## Stability (`MotionStabilityDetector`)
 Difference between consecutive accelerometer samples, smoothed (`SMOOTHING` 0.3). Stable after being below `STILL_THRESHOLD` (0.3 m/s²) for `STABLE_DURATION_MS` (80 ms); unstable above `MOVE_THRESHOLD` (0.8): hysteresis. A constant-speed pan is not seen (accelerometers sense acceleration). Values are not tuned on devices.

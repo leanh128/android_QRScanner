@@ -6,4 +6,4 @@
 4. No in-app language picker (the system setting decides).
 5. The library module `:barcodescanner` contains no user-visible text.
 
-Known gaps (hard-coded English text still in Kotlin and layouts) are listed in `docs/plans/backlog.md` (B3): new code must not add more.
+New code must not add hard-coded text.

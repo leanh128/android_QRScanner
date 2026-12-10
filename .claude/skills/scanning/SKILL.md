@@ -37,8 +37,8 @@ Moving the phone in SCANNING/COLLECTING calls `startOver`, which bumps `session`
 3. Live frames: ML Kit only. Do not add ZXing to the live path (phantom barcodes, slow). Pictures: ML Kit, then ZXing multi, then ZXing single.
 4. A code is accepted only if `ScanCleaner.isValid` says so: add new format rules to `BarcodeValidator` with a test, not in the ViewModel.
 5. `startOver` is the only way back to `WAITING_FOR_STABLE`; it must clear every job, stored frame, collector content and the stability detector.
-6. No accelerometer -> `hasMotionSensor = false` -> frames count as stable. Keep that path working. (Open risk: a sensor that exists but delivers nothing, backlog B6.)
-7. Do not swallow `CancellationException` in new suspend code (`BarcodeDecoder` does today: backlog B5).
+6. No accelerometer -> `hasMotionSensor = false` -> frames count as stable. Keep that path working. A sensor that exists but delivers nothing for `SILENT_TIMEOUT_MS` also counts as stable (`MotionStabilityDetector.isSilent`).
+7. Do not swallow `CancellationException` in new suspend code (`BarcodeDecoder` and `ScanViewModel` rethrow it).
 8. Tuning is empirical: change one constant, check on a real phone with `adb logcat -s QrScan` (and `QrScanFrame:V` for per-frame motion/sharpness), write the observed values in the constant's KDoc. Procedure: skill `testing` > Tuning.
 9. Never log scanned text in release (`ScanLog` is debug only and truncates).
 

@@ -15,8 +15,8 @@ gradlew :barcodescanner:testDebugUnitTest                   # Nv21Rotation
 gradlew :app:lintDebug                                      # lint (not part of the unit tests)
 ```
 Reports: `app/build/reports/tests/testDebugUnitTest/index.html`, lint `app/build/reports/lint-results-debug.html`. Quote the Gradle summary (`BUILD SUCCESSFUL` / failed test names) when reporting.
-Needs JDK 21 in `JAVA_HOME`. Last full run: **55 tests, 0 failures** (ScanCleaner 12, MotionStabilityDetector 8, WifiResultViewModel 8, QrCodeUtils 6, ToastHost 5, WifiUtil 5, ScanResultViewModel 4, ScanResultsViewModel 3, StringExtensions 2, Nv21Rotation 2).
-Lint: 1 error (`MissingPermission` in `WifiUtil`, backlog B1) and ~50 warnings.
+Needs JDK 21 in `JAVA_HOME`. Last full run: **58 tests, 0 failures** (ScanCleaner 12, MotionStabilityDetector 11, WifiResultViewModel 8, QrCodeUtils 6, ToastHost 5, WifiUtil 5, ScanResultViewModel 4, ScanResultsViewModel 3, StringExtensions 2, Nv21Rotation 2).
+Lint: 0 errors and 48 warnings (backlog B13).
 
 **Not covered** (add tests when you touch them): `ScanViewModel` phases and session handling, `BarcodeDecoder`, `CameraFrame.sharpness`, `ScannerBitmapUtils`, `TempPreviewFileUtils`, `ScanActivity`, `WifiUtil` connect paths (only validation and result parsing are tested), the generator.
 

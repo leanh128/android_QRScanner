@@ -16,4 +16,11 @@
     <string name="button_connecting">Verbinden…</string>
     <string name="toast_wifi_permission_denied">Berechtigung verweigert. Berechtigung erforderlich, um mit WLAN zu verbinden.</string>
     <string name="button_turn_on_wifi">WLAN zum Verbinden einschalten</string>
+    <string name="toast_camera_permission_required">Kamerazugriff ist erforderlich</string>
+    <string name="toast_no_code_in_image">Kein QR-Code im Bild gefunden</string>
+    <string name="toast_image_load_failed">Bild konnte nicht geladen werden</string>
+    <string name="toast_io_error">Etwas ist schiefgelaufen. Bitte erneut versuchen.</string>
+    <string name="title_share_qr">QR-Code teilen</string>
+    <string name="button_gallery">Galerie</string>
+    <string name="button_create_qr">QR erstellen</string>
 </resources>

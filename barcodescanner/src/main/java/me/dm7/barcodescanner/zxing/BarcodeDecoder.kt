@@ -15,6 +15,7 @@ import com.google.zxing.Result
 import com.google.zxing.ResultPoint
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.multi.GenericMultipleBarcodeReader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import androidx.core.graphics.scale
 
@@ -126,6 +127,8 @@ object BarcodeDecoder {
             filteredBarcode?.let {
                 Result(it.rawValue, null, null, it.zxingFormat())
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -185,6 +188,8 @@ object BarcodeDecoder {
                         ?.toTypedArray()
                     Result(barcode.rawValue, null, points, barcode.zxingFormat())
                 }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -199,6 +204,8 @@ object BarcodeDecoder {
                     ?.toTypedArray()
                 Result(barcode.rawValue, null, points, barcode.zxingFormat())
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -240,6 +247,8 @@ object BarcodeDecoder {
                 val barcode = barcodes[0]
                 Result(barcode.rawValue, null, null, barcode.zxingFormat())
             } else null
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }

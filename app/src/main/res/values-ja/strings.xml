@@ -16,4 +16,11 @@
     <string name="button_connecting">接続中…</string>
     <string name="toast_wifi_permission_denied">権限が拒否されました。Wi-Fi接続には権限が必要です。</string>
     <string name="button_turn_on_wifi">接続するにはWi-Fiをオンにしてください</string>
+    <string name="toast_camera_permission_required">カメラの権限が必要です</string>
+    <string name="toast_no_code_in_image">画像にQRコードが見つかりませんでした</string>
+    <string name="toast_image_load_failed">画像を読み込めませんでした</string>
+    <string name="toast_io_error">問題が発生しました。もう一度お試しください。</string>
+    <string name="title_share_qr">QRコードを共有</string>
+    <string name="button_gallery">ギャラリー</string>
+    <string name="button_create_qr">QRを作成</string>
 </resources>

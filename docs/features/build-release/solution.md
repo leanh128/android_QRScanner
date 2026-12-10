@@ -10,7 +10,7 @@ Skill: `.claude/skills/build-release/SKILL.md`.
 - `app/google-services.json` is committed.
 
 ## Commands
-See CLAUDE.md. Verified with `JAVA_HOME` set to a JDK 21: `gradlew testDebugUnitTest :app:assembleDebug` succeed (55 tests, 0 failures); `gradlew :app:lintDebug` fails with 1 error (backlog B1) and ~50 warnings.
+See CLAUDE.md. Verified with `JAVA_HOME` set to a JDK 21: `gradlew testDebugUnitTest :app:assembleDebug` succeed (58 tests, 0 failures); `gradlew :app:lintDebug` passes with 0 errors and 48 warnings (backlog B13).
 
 ## Store assets
 `store/source/generate_store_assets.py` (Pillow + qrcode, Windows Segoe UI fonts) draws the icon, feature graphic and four mock phone screenshots (scan, open link, search, generate) with the app's palette into `store/icon`, `store/feature_graphic`, `store/screenshots/phone`.

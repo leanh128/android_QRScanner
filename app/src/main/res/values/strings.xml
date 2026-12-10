@@ -17,4 +17,11 @@
     <string name="toast_wifi_permission_denied">Permission denied. Required permission to connect to Wi-Fi was not granted.</string>
     <string name="button_turn_on_wifi">Turn on Wi-Fi to connect</string>
     <string name="result_page_indicator" translatable="false">%1$d / %2$d</string>
+    <string name="toast_camera_permission_required">Camera permission is required</string>
+    <string name="toast_no_code_in_image">No QR code found in the image</string>
+    <string name="toast_image_load_failed">Failed to load image</string>
+    <string name="toast_io_error">Something went wrong. Please try again.</string>
+    <string name="title_share_qr">Share QR code</string>
+    <string name="button_gallery">Gallery</string>
+    <string name="button_create_qr">Create QR</string>
 </resources>

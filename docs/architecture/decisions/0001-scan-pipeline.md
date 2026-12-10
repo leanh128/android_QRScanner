@@ -18,6 +18,6 @@ and wasted CPU on blurry or moving frames.
 ## Consequences
 - (+) Fewer wrong results; several codes per scan; low CPU while the phone moves.
 - (-) A user who holds the phone in a moving vehicle or a shaky hand waits longer: thresholds matter and are not tuned on devices (`MIN_SHARPNESS`, motion numbers).
-- (-) A phone with an accelerometer that delivers no samples would never start decoding (backlog B6).
+- A sensor that delivers no samples for 1 s is treated like no sensor (`MotionStabilityDetector.isSilent`), so decoding is never blocked for ever.
 - (-) `ScanViewModel` is large and hard to unit test without a seam for the decoder and the clock (backlog B8).
 - Decoding stays in `:barcodescanner` (`BarcodeDecoder`), so the library has no knowledge of the app screens.

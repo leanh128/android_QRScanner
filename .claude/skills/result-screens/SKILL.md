@@ -15,7 +15,7 @@ Feature docs (read first, update after: skill `feature-docs`): `docs/features/re
 - `ScanResultViewModel` (per fragment, key `scan.result`): UI state (text, type, preview bitmap loaded from the cache path) + events `OpenUrl` / `Search`.
 - `WifiResultViewModel(wifi, WifiGateway)`: decides the action button (turn Wi-Fi on / ask permission / system save dialog / in-app connect), emits `WifiEvent`s, `WifiUiState(wifiEnabled, connecting)`.
   `WifiUtil` is the only code that touches `WifiManager`/`ConnectivityManager`; per-API behaviour is in its KDoc.
-- Toasts: `Activity.showSuccessToast/showErrorToast/showWarningToast/showInfoToast(message)` -> `ToastHost` (queue, one per content root) -> `ToastView`. Not `Toast.makeText` for new code (the scan and generator screens still use it: backlog B3).
+- Toasts: `Activity.showSuccessToast/showErrorToast/showWarningToast/showInfoToast(message)` -> `ToastHost` (queue, one per content root) -> `ToastView`. Not `Toast.makeText` for new code (the scan and generator screens still use it, with string resources: backlog B3).
 - Generator: `QRGeneratorActivity` (ZXing `QRCodeWriter` -> bitmap -> `getExternalFilesDir/share/qr_code.jpg` -> `FileProvider` share intent, authority `${applicationId}.file_provider`, paths in `xml/provider_path.xml`).
 
 ## Rules

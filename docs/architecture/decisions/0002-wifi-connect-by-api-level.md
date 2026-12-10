@@ -22,5 +22,5 @@ and API 30+ has a system dialog that saves networks (`ACTION_WIFI_ADD_NETWORKS`)
 - (+) No location permission is needed on 30+, which is where most devices are.
 - (-) On API 29 the "connected" result means an app-scoped link, not that the phone joined the network system-wide; the toast wording may mislead (backlog B10). `WifiUtil.disconnect` exists but nothing calls it.
 - (-) `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` and `NEARBY_WIFI_DEVICES` are declared for all API levels although only 28-29 request location (backlog B2).
-- (-) `configuredNetworks` (API 28 path) triggers a lint `MissingPermission` error (backlog B1).
+- `connectLegacy` lists saved networks only if location permission is held (`findConfiguredNetworkId`); otherwise it cannot update an existing entry and fails if `addNetwork` is refused.
 - Changing any branch needs a device (or emulator) of that API level: unit tests cannot cover `WifiManager` behaviour.

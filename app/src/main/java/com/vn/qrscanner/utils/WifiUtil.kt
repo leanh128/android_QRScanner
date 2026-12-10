@@ -1,5 +1,7 @@
 package com.vn.qrscanner.utils
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -19,6 +21,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.annotation.MainThread
 import androidx.annotation.RequiresApi
+import com.vn.qrscanner.extensions.hasPermission
 
 sealed interface WifiConnectResult {
     object Success : WifiConnectResult
@@ -244,9 +247,9 @@ object WifiUtil {
         var netId = wifiManager.addNetwork(config)
         if (netId == -1) {
             // Already saved (possibly with another password): update it instead of duplicating.
-            val existing = wifiManager.configuredNetworks?.firstOrNull { it.SSID == config.SSID }
-            if (existing != null) {
-                config.networkId = existing.networkId
+            val existingId = findConfiguredNetworkId(context, wifiManager, config.SSID)
+            if (existingId != null) {
+                config.networkId = existingId
                 netId = wifiManager.updateNetwork(config)
             }
         }
@@ -255,6 +258,26 @@ object WifiUtil {
             return
         }
         awaitLegacyConnection(context, wifiManager, wifi.ssid, onResult)
+    }
+
+    /**
+     * Id of the saved network with [quotedSsid], or null if there is none or the list cannot be
+     * read: listing saved networks needs the location permission, which the user may have refused.
+     */
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission") // checked right here
+    private fun findConfiguredNetworkId(
+        context: Context,
+        wifiManager: WifiManager,
+        quotedSsid: String
+    ): Int? {
+        if (!context.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) return null
+        return try {
+            wifiManager.configuredNetworks?.firstOrNull { it.SSID == quotedSsid }?.networkId
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Could not list saved Wi-Fi networks", e)
+            null
+        }
     }
 
     /** `enableNetwork` only queues the request, so wait until we are really on [ssid]. */

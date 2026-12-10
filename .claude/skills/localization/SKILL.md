@@ -7,7 +7,7 @@ description: Add or change user-visible text in QR Scanner (strings.xml in Engli
 
 Feature docs: `docs/features/languages/`.
 
-Languages: default English `app/src/main/res/values/strings.xml`, plus `values-de`, `values-es`, `values-fr`, `values-ja` (16 translatable keys each; the default file has one more, `result_page_indicator`, `translatable="false"`). The library module has its own `barcodescanner/src/main/res/values*/` files (viewfinder sizes/colors, not user text).
+Languages: default English `app/src/main/res/values/strings.xml`, plus `values-de`, `values-es`, `values-fr`, `values-ja` (23 translatable keys each; the default file has one more, `result_page_indicator`, `translatable="false"`). The library module has its own `barcodescanner/src/main/res/values*/` files (viewfinder sizes/colors, not user text).
 
 ## Rules
 1. No literal user-visible text in Kotlin or layouts (`android:text="..."`, `Toast.makeText(ctx, "...")`, chooser titles, `contentDescription`). Use `R.string.*` / `getString`.

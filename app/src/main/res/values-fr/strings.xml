@@ -16,4 +16,11 @@
     <string name="button_connecting">Connexion…</string>
     <string name="toast_wifi_permission_denied">Permission refusée. Permission requise pour se connecter au Wi-Fi.</string>
     <string name="button_turn_on_wifi">Activez le Wi-Fi pour vous connecter</string>
+    <string name="toast_camera_permission_required">L\'autorisation de la caméra est requise</string>
+    <string name="toast_no_code_in_image">Aucun code QR trouvé dans l\'image</string>
+    <string name="toast_image_load_failed">Impossible de charger l\'image</string>
+    <string name="toast_io_error">Un problème est survenu. Veuillez réessayer.</string>
+    <string name="title_share_qr">Partager le code QR</string>
+    <string name="button_gallery">Galerie</string>
+    <string name="button_create_qr">Créer un QR</string>
 </resources>

@@ -14,11 +14,11 @@ Store and platform rules (permissions, ads, target API): `docs/requirements/plat
 
 ## Commands (run from this folder; PowerShell: `.\gradlew.bat`, bash: `./gradlew`)
 ```
-gradlew testDebugUnitTest                        # all unit tests (app + barcodescanner), 55 today. Before every commit
+gradlew testDebugUnitTest                        # all unit tests (app + barcodescanner), 58 today. Before every commit
 gradlew :app:testDebugUnitTest --tests "*ScanCleanerTest"   # one test class
 gradlew :app:assembleDebug                       # debug APK -> app/build/outputs/apk/debug (uses Google test ad units)
 gradlew :app:installDebug                        # install on the connected device/emulator
-gradlew :app:lintDebug                           # Android lint (currently 1 error, see backlog B1)
+gradlew :app:lintDebug                           # Android lint (0 errors, ~48 warnings, see backlog B13)
 gradlew :app:bundleRelease                       # Play bundle (release ad units): only for a release, see skill build-release
 adb logcat -s QrScan                             # scanner phases / decodes (debug builds); QrScanFrame:V adds one line per frame
 python store/source/generate_store_assets.py     # store icon, feature graphic, screenshots -> store/ (needs pillow, qrcode)
@@ -78,7 +78,7 @@ The camera does not exist in unit tests or most emulators: scanning is checked o
 - Live frames are decoded with ML Kit only (ZXing invents phantom barcodes from texture); pictures from the gallery fall back to ZXing. A live code counts if the centre of its box is inside the viewfinder frame.
 - Result screens get their data through intent extras + `SavedStateHandle` so they survive rotation and process death: pass `ScanResultItem` (Parcelable), never a Bitmap. Previews travel as cache file paths.
 - Wi-Fi connect differs per API level (28 legacy `WifiManager`, 29 `WifiNetworkSpecifier` = app-scoped link only, 30+ save-network dialog): see `WifiUtil` KDoc and ADR 0002 before touching it.
-- `ScanActivity.onPause` pauses scanning and `onResume` restarts it (and rebinds the camera): any new flow that leaves the screen (picker, dialog) must keep that in mind (backlog B4).
+- `ScanActivity.onPause` pauses scanning and `onResume` restarts it (and rebinds the camera): any new flow that leaves the screen (picker, dialog) must keep that in mind: `ScanViewModel.onPictureSelected`/`onPictureFailed` keep the camera paused while a gallery picture is handled.
 - The `Theme.Material3.DayNight.NoActionBar` theme is set per activity in the manifest; night colors live in `values-night/colors.xml`.
 - Edge-to-edge is on for `ScanActivity` (`enableEdgeToEdge` + insets listeners): handle insets on new screens.
 

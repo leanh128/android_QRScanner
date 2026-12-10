@@ -72,9 +72,9 @@ class QRGeneratorActivity : AppCompatActivity() {
                     type = "image/jpeg"
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(shareIntent, "Sharing QR code"))
+                startActivity(Intent.createChooser(shareIntent, getString(R.string.title_share_qr)))
             } catch (e: Exception) {
-                Toast.makeText(this, "IO Error", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.toast_io_error, Toast.LENGTH_SHORT).show()
                 e.printStackTrace()
             }
         }
@@ -94,7 +94,7 @@ class QRGeneratorActivity : AppCompatActivity() {
                 )
             )
         }.onFailure {
-            Toast.makeText(binding.root.context, "IO Error", Toast.LENGTH_SHORT).show()
+            Toast.makeText(binding.root.context, R.string.toast_io_error, Toast.LENGTH_SHORT).show()
         }.getOrNull() ?: return
         val bmp = createBitmap(BITMATRIX_SIZE, BITMATRIX_SIZE, Bitmap.Config.RGB_565)
         for (x in 0 until BITMATRIX_SIZE) {

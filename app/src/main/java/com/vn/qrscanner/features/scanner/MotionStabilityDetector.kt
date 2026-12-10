@@ -26,6 +26,9 @@ class MotionStabilityDetector(
     private var prevZ = 0f
     private var stillSince = NOT_STILL
 
+    /** Time of the newest sample; kept by [reset] because it says whether the sensor is alive. */
+    private var lastSampleMs = Long.MIN_VALUE / 2
+
     /** Raw change between the last two samples, for logging. NaN before there are two samples. */
     var lastChange = Float.NaN
         private set
@@ -36,6 +39,7 @@ class MotionStabilityDetector(
 
     /** Feeds the next accelerometer sample, taken at [timeMs]. */
     fun update(x: Float, y: Float, z: Float, timeMs: Long) {
+        lastSampleMs = timeMs
         if (!hasPrevious) {
             hasPrevious = true
         } else {
@@ -63,6 +67,14 @@ class MotionStabilityDetector(
     /** Whether the phone has been still for at least [stableDurationMs] at [timeMs]. */
     fun isStable(timeMs: Long): Boolean = stillSince != NOT_STILL && timeMs - stillSince >= stableDurationMs
 
+    /**
+     * Whether the sensor looks dead: no sample for [SILENT_TIMEOUT_MS] at [nowMs], counting from
+     * [listeningSinceMs] (when the listener was registered) if no sample ever came. A dead sensor
+     * must not block scanning for ever, so callers then treat the phone as stable.
+     */
+    fun isSilent(nowMs: Long, listeningSinceMs: Long): Boolean =
+        nowMs - maxOf(lastSampleMs, listeningSinceMs) >= SILENT_TIMEOUT_MS
+
     /** How long the phone has been still at [timeMs], or -1 if it is not. For logging. */
     fun stillForMs(timeMs: Long): Long = if (stillSince == NOT_STILL) -1 else timeMs - stillSince
 
@@ -86,6 +98,12 @@ class MotionStabilityDetector(
 
         /** Weight of the newest sample in the smoothed change (1 = no smoothing). */
         const val SMOOTHING = 0.3f
+
+        /**
+         * Without any sample for this long the sensor counts as dead (the game rate delivers
+         * one every ~20 ms). Not tuned on devices.
+         */
+        const val SILENT_TIMEOUT_MS = 1_000L
 
         private const val NOT_STILL = -1L
     }

@@ -86,6 +86,31 @@ class MotionStabilityDetectorTest {
     }
 
     @Test
+    fun sensorWithoutAnySampleIsSilentOnlyAfterTheTimeout() {
+        val listeningSince = 5_000L
+        assertFalse(detector.isSilent(listeningSince + 100, listeningSince))
+        assertTrue(
+            detector.isSilent(listeningSince + MotionStabilityDetector.SILENT_TIMEOUT_MS, listeningSince)
+        )
+    }
+
+    @Test
+    fun sensorDeliveringSamplesIsNeverSilent() {
+        feed(0, 5_000)
+        assertFalse(detector.isSilent(5_000 + 100, listeningSinceMs = 0))
+        assertTrue(
+            detector.isSilent(5_000 + MotionStabilityDetector.SILENT_TIMEOUT_MS, listeningSinceMs = 0)
+        )
+    }
+
+    @Test
+    fun resetDoesNotMakeALiveSensorSilent() {
+        feed(0, 300)
+        detector.reset()
+        assertFalse(detector.isSilent(400, listeningSinceMs = 0))
+    }
+
+    @Test
     fun smoothingIgnoresASingleJolt() {
         val smoothed = MotionStabilityDetector(0.3f, 0.8f, 200L, smoothing = 0.3f)
         for (t in 0..300 step 20) smoothed.update(0f, 0f, 9.8f, t.toLong())

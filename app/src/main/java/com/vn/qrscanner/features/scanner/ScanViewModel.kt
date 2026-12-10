@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.Result
 import com.vn.qrscanner.utils.ScannerBitmapUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -67,6 +68,9 @@ class ScanViewModel : ViewModel() {
     private var phase = Phase.WAITING_FOR_STABLE
     private var isScanningPaused = false
 
+    /** A gallery picture is being loaded or decoded: camera scanning must not restart meanwhile. */
+    private var isPictureInProgress = false
+
     /** Bumped whenever scanning starts over, so work from an abandoned attempt is ignored. */
     private var session = 0
     private var decodeJob: Job? = null
@@ -77,14 +81,24 @@ class ScanViewModel : ViewModel() {
     /** Without an accelerometer there is nothing to wait for: the camera counts as stable. */
     private var hasMotionSensor = true
 
+    /** When the accelerometer listener was registered (elapsedRealtime), to notice a silent sensor. */
+    private var sensorListeningSince = 0L
+
     /** Called with every accelerometer sample (any thread); [timeMs] is on the elapsedRealtime clock. */
     fun onAccelerometerSample(x: Float, y: Float, z: Float, timeMs: Long) {
         synchronized(lock) { stability.update(x, y, z, timeMs) }
     }
 
-    /** Tells whether the device has an accelerometer to judge stability with. */
-    fun setMotionSensorAvailable(available: Boolean) {
-        synchronized(lock) { hasMotionSensor = available }
+    /**
+     * Tells whether the device has an accelerometer to judge stability with; call when its
+     * listener is registered at [nowMs] (elapsedRealtime). A sensor that then delivers nothing
+     * is treated like no sensor (see [MotionStabilityDetector.isSilent]).
+     */
+    fun setMotionSensorAvailable(available: Boolean, nowMs: Long = SystemClock.elapsedRealtime()) {
+        synchronized(lock) {
+            hasMotionSensor = available
+            sensorListeningSince = nowMs
+        }
     }
 
     /** Called on the camera thread for every frame; [frame] is only valid during this call. */
@@ -135,7 +149,8 @@ class ScanViewModel : ViewModel() {
     /** Decides what to do with a frame that arrived at [now]. Call with [lock] held. */
     private fun nextAction(now: Long): FrameAction {
         if (isScanningPaused) return FrameAction.Skip
-        val isStable = !hasMotionSensor || stability.isStable(now)
+        val isStable = !hasMotionSensor || stability.isSilent(now, sensorListeningSince) ||
+            stability.isStable(now)
         val phaseBefore = phase
         val action = when (phase) {
             Phase.WAITING_FOR_STABLE -> {
@@ -265,6 +280,8 @@ class ScanViewModel : ViewModel() {
         val decodeStart = System.nanoTime()
         val results = try {
             BarcodeDecoder.decodeAll(frame.data, frame.width, frame.height, frame.framingRect)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(ScanLog.TAG, "$label failed", e)
             emptyList()
@@ -302,11 +319,32 @@ class ScanViewModel : ViewModel() {
         stability.reset()
     }
 
+    /**
+     * A picture was chosen in the gallery and is being loaded and decoded. Camera scanning stays
+     * paused (even if the screen resumes meanwhile) until [decodeBitmap] publishes its outcome
+     * or [onPictureFailed] is called, so the camera cannot race the picture to the result.
+     */
+    fun onPictureSelected() {
+        synchronized(lock) {
+            isPictureInProgress = true
+            isScanningPaused = true
+            startOver("picture selected")
+        }
+    }
+
+    /** The chosen picture could not be loaded: back to the camera. */
+    fun onPictureFailed() {
+        synchronized(lock) { isPictureInProgress = false }
+        resumeScanning()
+    }
+
     fun decodeBitmap(bitmap: Bitmap) {
-        pauseScanning()
+        onPictureSelected()
         viewModelScope.launch(Dispatchers.Default) {
             val results = try {
                 BarcodeDecoder.decodeBitmapAll(bitmap)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 emptyList()
             }
@@ -319,6 +357,7 @@ class ScanViewModel : ViewModel() {
                     )
                 }
             )
+            synchronized(lock) { isPictureInProgress = false }
             _scanResult.value = if (items.isEmpty()) {
                 ScanResultState.GalleryError
             } else {
@@ -334,9 +373,13 @@ class ScanViewModel : ViewModel() {
         }
     }
 
-    /** Starts camera scanning afresh: the phone has to settle before anything is decoded. */
+    /**
+     * Starts camera scanning afresh: the phone has to settle before anything is decoded. Does
+     * nothing while a gallery picture is still being handled ([onPictureSelected]).
+     */
     fun resumeScanning() {
         synchronized(lock) {
+            if (isPictureInProgress) return
             isScanningPaused = false
             startOver("scanning resumed")
         }

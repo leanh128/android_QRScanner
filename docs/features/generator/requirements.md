@@ -9,4 +9,4 @@ The QR generator screen (`QRGeneratorActivity`), opened from the scan screen's "
 5. The screen stays awake while it is open after a code was generated, and goes back to normal when it stops.
 6. A banner ad is shown (see feature `ads`).
 7. The entered text is not stored, logged or sent anywhere. Only the latest generated image is kept in the app's private files, replaced on every generation.
-8. Texts are in all supported languages (see feature `languages`; the error toast and chooser title are still English-only: backlog B3).
+8. Texts are in all supported languages (see feature `languages`; the error toast and chooser title are translated).
