@@ -2,7 +2,7 @@
 
 The QR generator screen (`QRGeneratorActivity`), opened from the scan screen's "create QR" button.
 
-1. The user types or pastes text and taps Generate; a QR code of that text appears below and the view scrolls to it.
+1. The user types or pastes text and taps Generate; a QR code of that text appears below and the view scrolls to it. Scanning the code gives back exactly that text, in any language (Vietnamese, Japanese...). The code stays on screen after rotation.
 2. Empty input shows a message and generates nothing. Generating the same text again only closes the keyboard.
 3. A clear button empties the field; tapping outside the field closes the keyboard.
 4. After generating, a share button sends the QR code as an image through the system share sheet.

@@ -14,6 +14,7 @@ playServicesAds = "25.4.0"
 zxing="3.5.4"
 mlkitBarcodeScanning = "17.3.0"
 robolectric = "4.16.1"
+androidxTest = "1.7.0"
 
 [libraries]
 
@@ -37,3 +38,7 @@ play-services-ads = { group = "com.google.android.gms", name = "play-services-ad
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcodeScanning" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTest" }
+androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "androidxTest" }
+androidx-espresso-intents = { group = "androidx.test.espresso", name = "espresso-intents", version.ref = "espressoCore" }

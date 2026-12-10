@@ -1,20 +1,22 @@
 # Generator: solution
 
-Code: `features/generator/QRGeneratorActivity.kt`, `res/layout/activity_qr_generator.xml`, `res/xml/provider_path.xml`.
+Code: `features/generator/` (`QRGeneratorActivity`, `QrGeneratorViewModel`, `QrImageRenderer`, `QrShareFile`), `res/layout/activity_qr_generator.xml`, `res/xml/provider_path.xml`.
 
 ## Flow
-Generate click -> trimmed text -> `QRCodeWriter().encode(text, QR_CODE, 400, 400, MARGIN=1)` (ZXing core) -> RGB_565 bitmap -> scaled to 300 dp -> shown in `imgQRCode` and written as JPEG to `getExternalFilesDir(null)/share/qr_code.jpg` (replaced each time).
-Share click -> `FileProvider.getUriForFile` (authority `${applicationId}.file_provider`) -> `ACTION_SEND` `image/jpeg` with read-URI grant -> chooser.
+Generate click -> `QrGeneratorViewModel.onGenerateClick(text)`: trimmed text; empty -> `EmptyContent` event (toast); same as the last code -> `HideKeyboard`; otherwise `QrImageRenderer.render` -> `uiState.qrImage` + `CodeGenerated` event (or `GenerationFailed` -> toast when the text does not fit a QR code).
+`QrImageRenderer`: `QRCodeWriter().encode(text, QR_CODE, 400, 400, MARGIN=1)` (ZXing core) -> 400 px ARGB bitmap. Text that ISO-8859-1 cannot hold (Vietnamese, Japanese...) is encoded as UTF-8 (`CHARACTER_SET` hint, ECI marker); Latin-1 text keeps ZXing's default.
+Activity: draws `uiState.qrImage` scaled to 300 dp in `imgQRCode` (restored after rotation from the ViewModel); on `CodeGenerated` sets `FLAG_KEEP_SCREEN_ON`, hides the keyboard, writes the 300 dp image as JPEG through `QrShareFile` (`getExternalFilesDir(null)/share/qr_code.jpg`, replaced each time) and scrolls down.
+Share click -> `QrShareFile.uri` (`FileProvider`, authority `${applicationId}.file_provider`) -> `ACTION_SEND` `image/jpeg` with read-URI grant -> chooser.
 
 ## Notes
-- The screen holds all its logic in the activity (no ViewModel): the generated bitmap is not restored after rotation. See `docs/plans/backlog.md` (B12).
 - `FLAG_KEEP_SCREEN_ON` is set when a code is generated and cleared in `onStop`.
-- Leftovers (backlog B12): `Log.d("leon", ...)` lines, `printStackTrace`, the image file stream is not closed with `use {}`.
-- Constants: `BITMATRIX_SIZE`, `GENERATED_FILE_NAME`, `SHARE_DIR` in the companion.
+- Constants: `QrImageRenderer.SIZE_PX` (400), `QRGeneratorActivity.DISPLAY_SIZE_DP` (300), `SCROLL_DELAY_MS` (200).
 
 ## Tests
-None for this screen. A new rule (input limits, formats) goes into a plain class with a JUnit test, not into the activity.
+- JVM: `QrImageRendererTest` (every generated image scans back with ZXing to the same text: plain, link, Wi-Fi, multi-line, Latin-1, Vietnamese, Japanese, long; too long gives null), `QrGeneratorViewModelTest` (empty, same text, new text, too long).
+- Emulator: `QrGeneratorFlowTest` (types, generates, decodes the image on screen and the shared file with the app's ML Kit decoder; Vietnamese + Japanese; empty input; survives `recreate()`).
 
 ## Why it is built this way
 - ZXing core is already a dependency for decoding, so no extra library is needed to encode.
 - The image goes through `FileProvider` so other apps get a content URI without storage permissions.
+- UTF-8 only when needed: Latin-1 codes stay as before (smaller, readable by old scanners), other text is no longer turned into `?`.

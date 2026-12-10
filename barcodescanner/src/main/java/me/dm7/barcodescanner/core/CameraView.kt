@@ -148,7 +148,7 @@ open class CameraView @JvmOverloads constructor(
             .also {
                 // Frames are handled off the main thread so reading them never blocks the UI.
                 it.setAnalyzer(analysisExecutor()) { imageProxy ->
-                    imageProxy.use { image -> listener.onPreviewFrame(CameraFrame(image)) }
+                    imageProxy.use { image -> listener.onPreviewFrame(CameraFrame(image.toFrameImage())) }
                 }
             }
         mImageAnalysis?.clearAnalyzer()

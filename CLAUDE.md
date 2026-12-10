@@ -14,8 +14,9 @@ Store and platform rules (permissions, ads, target API): `docs/requirements/plat
 
 ## Commands (run from this folder; PowerShell: `.\gradlew.bat`, bash: `./gradlew`)
 ```
-gradlew testDebugUnitTest                        # all unit tests (app + barcodescanner), 58 today. Before every commit
+gradlew testDebugUnitTest                        # all unit tests (app + barcodescanner + testimages), 119 today. Before every commit
 gradlew :app:testDebugUnitTest --tests "*ScanCleanerTest"   # one test class
+gradlew connectedDebugAndroidTest --continue     # 25 instrumented tests (real ML Kit, screens) on a running emulator, e.g. Pixel_10 started with -camera-back none -camera-front none
 gradlew :app:assembleDebug                       # debug APK -> app/build/outputs/apk/debug (uses Google test ad units)
 gradlew :app:installDebug                        # install on the connected device/emulator
 gradlew :app:lintDebug                           # Android lint (0 errors, ~48 warnings, see backlog B13)
@@ -25,13 +26,13 @@ python store/source/generate_store_assets.py     # store icon, feature graphic, 
 ```
 Gradle must run on **JDK 21** (the code targets Java 21: JDK 17 fails with `invalid source release: 21`). Set `JAVA_HOME` first, e.g. PowerShell `$env:JAVA_HOME = "C:\Users\<you>\.jdks\jbr-21.0.11"`.
 It also needs `local.properties` with `sdk.dir` (git-ignored, per machine). First run downloads Gradle (~1 min) and Robolectric jars.
-The camera does not exist in unit tests or most emulators: scanning is checked on a real phone (or the gallery path), see skill `testing`.
+Scanner tests use generated pictures, not a camera: `:testimages` draws codes and turns them into `CameraFrame`s (`YuvFrames.cameraFrame`) and bitmaps, fed through `ScanViewModel` (JVM, ZXing fake decoder) and `ScanActivity.onPreviewFrame` (emulator, ML Kit). Optics, real motion and tuning still need a real phone. See skill `testing`.
 
 ## Layout
 `app/src/main/java/com/vn/qrscanner/`: `features/scanner/` (camera screen, scan pipeline, `ScanResultActivity`, `result/` pages) · `features/generator/` (QR generator screen) ·
 `utils/` (Wi-Fi, QR type detection, bitmap crops, toasts, preview cache files) · `extensions/` (small Kotlin extensions) · `App.kt` (AdMob init).
 `app/src/main/res/`: `layout/` (one XML per screen/fragment, View Binding), `values*/strings.xml` (en default + de, es, fr, ja), `values-night/`.
-`app/src/test/` mirrors the main packages. `barcodescanner/`: `core/` (CameraX view, `CameraFrame`, viewfinder, NV21 rotation) and `zxing/BarcodeDecoder.kt`.
+`app/src/test/` and `app/src/androidTest/` mirror the main packages. `testimages/`: test-only module (generated code pictures and camera frames), never shipped. `barcodescanner/`: `core/` (CameraX view, `CameraFrame`, viewfinder, NV21 rotation) and `zxing/BarcodeDecoder.kt`.
 `store/` (Play listing images + the Python generator), `docs/`, `.claude/skills/`. `app/release/` (built bundles) and `local.properties` are git-ignored.
 
 ## Rules
@@ -39,7 +40,7 @@ The camera does not exist in unit tests or most emulators: scanning is checked o
    Rules with no Android types (`ScanCleaner`, `BarcodeValidator`, `MotionStabilityDetector`, `QrCodeUtils.detect`) stay plain Kotlin and are unit-tested.
    Platform calls a ViewModel needs go behind a small interface (`WifiGateway`) so tests can fake them. `:barcodescanner` never depends on `:app`.
 2. **One job per class.** Name it after the job (no `Manager`/`Helper`). New code: <= 250 lines per file, functions <= 40 lines, nesting <= 3.
-   `ScanViewModel` (373), `BarcodeDecoder` (363), `WifiUtil` (343), `ScanActivity` (321), `ViewFinderView` (316), `CameraView` (~230) are over or near that: do not grow them, extract instead.
+   `ScanViewModel` (~270), `BarcodeDecoder` (363), `WifiUtil` (343), `ScanActivity` (321), `ViewFinderView` (316), `CameraView` (~230) are over or near that: do not grow them, extract instead.
 3. **Tuning numbers are named constants with units** in the class's `companion object` (`DECODE_INTERVAL_MS`, `MIN_SHARPNESS`, `STILL_THRESHOLD`) and have a KDoc saying why.
    Never inline them. Change the constant and its test together. Values not yet tuned on devices say so in their KDoc.
 4. **Threading.** Camera frames arrive on `CameraView`'s analysis executor, accelerometer samples on the sensor thread, pause/resume on the main thread, decodes on `Dispatchers.Default`.

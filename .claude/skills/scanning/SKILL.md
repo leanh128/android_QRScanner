@@ -13,14 +13,16 @@ Open work (tuning, tests, known bugs): `docs/plans/roadmap.md`, `docs/plans/back
 phases -> `ScanResultState.Success(items)` -> `ScanActivity.handleScanResult` saves previews to cache -> `ScanResultActivity.showResultActivity(items)`.
 Gallery: `ScanActivity.galleryLauncher` -> `decodeFromUri` -> `ScanViewModel.decodeBitmap` -> same `ScanResultState` (`GalleryError` when nothing valid).
 
-Phases (`ScanViewModel.Phase`): `WAITING_FOR_STABLE` (phone must be still: `MotionStabilityDetector`, accelerometer from `ScanActivity`) -> `SCANNING` (decode a frame every >= `DECODE_INTERVAL_MS`)
+Phases (`ScanPhase`, decided by the pure `ScanPhaseMachine`, driven by `ScanViewModel`): `WAITING_FOR_STABLE` (phone must be still: `MotionStabilityDetector`, accelerometer from `ScanActivity`) -> `SCANNING` (decode a frame every >= `DECODE_INTERVAL_MS`)
 -> `COLLECTING` (a frame held a valid code: store the next frames for `COLLECT_WINDOW_MS`) -> `PROCESSING` (decode stored frames in parallel, `ScanCollector` + `ScanCleaner` drop invalid and duplicate codes) -> result.
 Moving the phone in SCANNING/COLLECTING calls `startOver`, which bumps `session`, cancels jobs and clears frames. Blurry frames (`sharpness < MIN_SHARPNESS`) are skipped before the costly NV21 copy.
 
 ## Where the numbers and rules live
 | What | File |
 |---|---|
-| Decode rate, collect window, store interval, max frames, `MIN_SHARPNESS` | `ScanViewModel` companion |
+| Decode rate, collect window, store interval, max frames | `ScanPhaseMachine` companion |
+| `MIN_SHARPNESS` | `ScanViewModel` companion |
+| Camera frame input (planes, strides, rotation) | `FrameImage` (`ImageProxy.toFrameImage()`) |
 | Still/move thresholds, stable duration, smoothing | `MotionStabilityDetector` companion (constructor defaults) |
 | Max codes per scan (`ScanCollector.MAX_ITEMS`), invalid/duplicate rules | `ScanCleaner.kt` |
 | 1D barcode length/charset/check digit rules | `BarcodeValidator` |
@@ -47,8 +49,10 @@ Moving the phone in SCANNING/COLLECTING calls `startOver`, which bumps `session`
 "Found N code(s)" but no result -> `ScanCleaner` removed it (validator) or `startOver` (phone moved while collecting); no lines at all -> camera permission or `CameraView` binding.
 
 ## Verify
+New behaviour gets a test with a generated picture first (skill `testing` > Generated pictures): `ScanPhaseMachineTest` for a rule, `ScanViewModelTest` for the flow, `CameraFrameTest` for frame maths, emulator tests for ML Kit and the screens.
 ```
-gradlew :app:testDebugUnitTest --tests "*ScanCleanerTest" --tests "*MotionStabilityDetectorTest"
+gradlew :app:testDebugUnitTest --tests "*ScanPhaseMachineTest" --tests "*ScanViewModelTest" --tests "*ScanCleanerTest"
 gradlew :barcodescanner:testDebugUnitTest
+gradlew connectedDebugAndroidTest --continue   # emulator started with -camera-back none -camera-front none
 gradlew :app:installDebug      # then on a phone: single QR, several QRs in the frame, a barcode, a blurry/moving view, a gallery picture, a picture with no code
 ```

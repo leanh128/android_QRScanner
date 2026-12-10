@@ -13,8 +13,10 @@ SensorManager accelerometer (SENSOR_DELAY_GAME) -> ScanActivity -> ScanViewModel
 ```
 Gallery: `galleryLauncher` (`GetContent("image/*")`) -> `decodeFromUri` (IO, `Uri.decodeBitmap` scaled to 1280) -> `ScanViewModel.decodeBitmap` (`onPictureSelected`: pauses scanning, `BarcodeDecoder.decodeBitmapAll`, `ScanCleaner.clean`) -> `Success(items)` or `GalleryError`.
 
-## Phases (`ScanViewModel`)
-`WAITING_FOR_STABLE` -> `SCANNING` -> `COLLECTING` -> `PROCESSING` -> result (then `isScanningPaused` until the activity resumes).
+## Phases (`ScanPhaseMachine`, driven by `ScanViewModel`)
+`ScanPhaseMachine` (pure Kotlin, called under `ScanViewModel.lock`) holds the phase, session, intervals, stored frames, pause/picture flags and the `MotionStabilityDetector`, and answers `nextAction(now, isDecodeRunning)` with `FrameAction.Decode/Store/Skip`; it calls back `ScanViewModel.dropAttempt` (cancel jobs, clear collector) whenever it starts over.
+`ScanViewModel` adds the blur gate, NV21 copies, decode/collect coroutines and publishing. Its seams: `CodeDecoder` (default `MlKitCodeDecoder` -> `BarcodeDecoder`), `clock` (default `SystemClock.elapsedRealtime`), `dispatcher` (default `Dispatchers.Default`).
+`WAITING_FOR_STABLE` -> `SCANNING` -> `COLLECTING` -> `PROCESSING` -> result (then paused until the activity resumes).
 - Waiting: `MotionStabilityDetector.isStable(now)` (or no sensor).
 - Scanning: one decode at a time, at most every `DECODE_INTERVAL_MS` (50 ms). A decode with no valid code does nothing; a valid one starts collecting.
 - Collecting: frames are stored every `STORE_INTERVAL_MS` (30 ms), at most `MAX_STORED_FRAMES` (4), for `COLLECT_WINDOW_MS` (100 ms); a delayed job then moves to processing.
@@ -29,6 +31,9 @@ Gallery: `galleryLauncher` (`GetContent("image/*")`) -> `decodeFromUri` (IO, `Ur
 
 ## Stability (`MotionStabilityDetector`)
 Difference between consecutive accelerometer samples, smoothed (`SMOOTHING` 0.3). Stable after being below `STILL_THRESHOLD` (0.3 m/s²) for `STABLE_DURATION_MS` (80 ms); unstable above `MOVE_THRESHOLD` (0.8): hysteresis. A constant-speed pan is not seen (accelerometers sense acceleration). Values are not tuned on devices.
+
+## Frames (`CameraFrame`, `FrameImage`)
+`CameraView`'s analyzer wraps each `ImageProxy` with `toFrameImage()` (planes, strides, rotation; no copy) into a `CameraFrame`. Tests build `FrameImage`s from generated pictures (`:testimages`), so everything after the camera runs without one.
 
 ## Sharpness (`CameraFrame.sharpness`)
 Variance of the Laplacian of the luminance inside the scan area, sampled on a grid of about `SHARPNESS_SAMPLES` (160) points along the short side, so cost and score do not depend on the resolution. Area is mapped from upright to sensor coordinates (`toSensorRect`). `MIN_SHARPNESS` = 50 is not tuned on devices.
@@ -45,13 +50,17 @@ Variance of the Laplacian of the luminance inside the scan area, sampled on a gr
 Crop around the code's points (x 1.5, 16:9), centre fallback without points. `previewArea` gives the pixel area without building the bitmap (used to decide whether a new sighting beats the held one). `TempPreviewFileUtils` stores one JPEG (quality 80) per item as `preview_<uuid>.jpg` in `cache/scan_previews`.
 
 ## Where the numbers live
-`ScanViewModel` companion (intervals, window, frames, `MIN_SHARPNESS`), `MotionStabilityDetector` companion, `ScanCollector.MAX_ITEMS`, `CameraFrame.SHARPNESS_SAMPLES`, `CameraView` (`ANALYSIS_WIDTH/HEIGHT`), `BarcodeDecoder.MAX_DIMENSION`/`ALL_FORMATS`.
+`ScanPhaseMachine` companion (`DECODE_INTERVAL_MS`, `COLLECT_WINDOW_MS`, `STORE_INTERVAL_MS`, `MAX_STORED_FRAMES`), `ScanViewModel.MIN_SHARPNESS`, `MotionStabilityDetector` companion, `ScanCollector.MAX_ITEMS`, `CameraFrame.SHARPNESS_SAMPLES`, `CameraView` (`ANALYSIS_WIDTH/HEIGHT`), `BarcodeDecoder.MAX_DIMENSION`/`ALL_FORMATS`.
 
 ## Logging (`ScanLog`)
 Debug builds only (`BuildConfig.DEBUG`). Tag `QrScan`: phase changes, decode timings, found codes (text truncated to 40 chars). Tag `QrScanFrame` (verbose): one line per frame.
 
 ## Tests
-`ScanCleanerTest` (cleaning, dedupe, validator rules, collector), `MotionStabilityDetectorTest`, `Nv21RotationTest` (library). Not unit tested: `ScanViewModel` phases, `BarcodeDecoder`, `CameraFrame`, camera binding: checked on a device.
+Test pictures are generated in code (`:testimages`: `TestScene` + `TestCode` -> `YuvFrames.cameraFrame`, rotated 90 degrees with padded rows and interleaved chroma like a phone's frames).
+- JVM (`gradlew testDebugUnitTest`): `ScanCleanerTest`, `MotionStabilityDetectorTest`, `ScanPhaseMachineTest` (every phase rule, sessions, pause/picture), `ScanViewModelTest` (generated frames through the whole ViewModel with a ZXing `CodeDecoder`, fake clock, virtual time: single and several codes, blur, outside viewfinder, invalid content, moving phone, late decode, pause/resume, gallery success/error, camera paused during a picture), `ScannerBitmapUtilsTest`; library: `CameraFrameTest` (NV21 for 0/90/180/270, padding, pixel stride 1/2, V/U order; sharpness sharp vs blurred vs flat, area mapping under rotation), `Nv21RotationTest`; `TestSceneTest` checks the generated pictures decode.
+- Emulator (`gradlew connectedDebugAndroidTest`, real ML Kit): `BarcodeDecoderTest` (library: camera frames, several codes, 9-code sheet, EAN-13/Code 128, scan-area filter, point coordinates, large and inverted pictures), `ScanPipelineTest` (ViewModel + ML Kit), `ScanActivityFlowTest` (frames into `ScanActivity.onPreviewFrame` -> result screen with 3 pages and previews; blur and outside-viewfinder give nothing; gallery pick via stubbed `GET_CONTENT`, no-code picture, cancelled picker).
+- Still only on a real phone: optics (focus, real motion blur, light), the accelerometer feel, CameraX binding, threshold tuning (roadmap R2).
+- ML Kit can miss a single small code (about 5 px per module) at some spots of a synthetic frame while reading a 3x3 sheet of 4 px codes; tests use sizes it reads reliably.
 
 ## Why it is built this way
 Short version (details in ADR 0001): stability gate + blur gate + a short collect window replace "decode every frame, take the first hit"; sessions instead of in-place cancelling; previews only for new or clearer sightings; ML Kit-only live path; separate `:barcodescanner` module.

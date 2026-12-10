@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "QRScanner"
 include(":app")
 include(":barcodescanner")
+include(":testimages")

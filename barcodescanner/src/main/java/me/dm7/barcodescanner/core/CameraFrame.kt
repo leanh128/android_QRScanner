@@ -1,17 +1,17 @@
 package me.dm7.barcodescanner.core
 
-import android.graphics.ImageFormat
 import android.graphics.Rect
-import androidx.camera.core.ImageProxy
 
 /**
  * One camera frame, handed to [CameraView.CameraPreviewListener.onPreviewFrame]. It wraps the
  * camera buffer, so it is only valid during that call. [sharpness] reads a few thousand pixels;
  * [toNv21] is a full copy, so call it only for frames you will decode.
+ *
+ * Built from a [FrameImage], so tests can hand the scanner generated frames instead of camera ones.
  */
-class CameraFrame internal constructor(private val image: ImageProxy) {
+class CameraFrame(private val image: FrameImage) {
 
-    private val rotationDegrees = image.imageInfo.rotationDegrees
+    private val rotationDegrees = image.rotationDegrees
 
     /** Width of the upright frame returned by [toNv21]. */
     val width: Int = if (rotationDegrees % 180 != 0) image.height else image.width
@@ -106,11 +106,11 @@ class CameraFrame internal constructor(private val image: ImageProxy) {
         }
     }
 
-    private fun yuv420888ToNv21(image: ImageProxy): ByteArray {
+    private fun yuv420888ToNv21(image: FrameImage): ByteArray {
         val width = image.width
         val height = image.height
-        val pixelSizeBits = ImageFormat.getBitsPerPixel(ImageFormat.YUV_420_888)
-        val outputBuffer = ByteArray(width * height * pixelSizeBits / 8)
+        // 12 bits per pixel: a full-size Y plane and quarter-size V and U.
+        val outputBuffer = ByteArray(width * height * 3 / 2)
         val imagePlanes = image.planes
 
         // Y plane

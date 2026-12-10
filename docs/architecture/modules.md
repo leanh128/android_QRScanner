@@ -6,7 +6,9 @@ One line per class. Update this file when a class is added, moved, renamed or re
 | Class | Job |
 |---|---|
 | `ScanActivity` (321) | Launcher/camera screen: permission, CameraX binding, flash/switch/gallery/create buttons, zoom + tap-to-focus, accelerometer registration, edge-to-edge insets, saves previews, hands results to `ScanResultActivity`. |
-| `ScanViewModel` (373) | Scan phases (wait for stable, scan, collect, process), frame gating, decode jobs, gallery decode; exposes `ScanResultState` (`Success(items)` / `GalleryError`). |
+| `ScanViewModel` (~270) | Threads, blur gate, NV21 copies, decode/collect jobs, gallery decode, publishing `ScanResultState` (`Success(items)` / `GalleryError`). Takes a `CodeDecoder`, a clock and a dispatcher (defaults: ML Kit, `elapsedRealtime`, `Dispatchers.Default`). |
+| `ScanPhaseMachine` | Pure: scan phases (`ScanPhase`), `FrameAction` per frame (decode/store/skip), sessions, decode/store intervals, stored frames, pause/resume/picture flags, stability (owns the `MotionStabilityDetector`). |
+| `CodeDecoder`, `MlKitCodeDecoder` | Decoding seam of `ScanViewModel` (camera frame / picture); the app uses ML Kit via `BarcodeDecoder`, unit tests a ZXing fake. |
 | `MotionStabilityDetector` | Pure: decides from accelerometer samples whether the phone is still (hysteresis, smoothing). |
 | `ScanCleaner` | Pure: drops invalid codes, removes duplicates. Same file: `ScannedItem` (raw code + preview + format + location) and `ScanCollector` (thread-safe gathering, best preview per text, max 20). |
 | `BarcodeValidator` | Pure: length/charset/check-digit rules for 1D barcode formats. |
@@ -27,7 +29,10 @@ One line per class. Update this file when a class is added, moved, renamed or re
 ## `features/generator/`
 | Class | Job |
 |---|---|
-| `QRGeneratorActivity` | Input, ZXing encoding, image file, share intent, banner ad. |
+| `QRGeneratorActivity` | Draws the generator state, keyboard, scroll, share intent, banner ad. |
+| `QrGeneratorViewModel` | Generate decisions (empty, same text, too long), `GeneratorUiState` (latest image), `GeneratorEvent`. |
+| `QrImageRenderer` | Text -> QR bitmap (ZXing), UTF-8 for non-Latin-1 text. |
+| `QrShareFile` | The shared JPEG in the app's files and its `FileProvider` URI. |
 
 ## `utils/`
 | Class | Job |
@@ -47,8 +52,19 @@ One line per class. Update this file when a class is added, moved, renamed or re
 | Class | Job |
 |---|---|
 | `core/CameraView` | CameraX preview + analysis use cases (own executor), flash, aspect ratio, framing rect mapping. |
-| `core/CameraFrame` | One analysis frame: `sharpness(rect)`, `toNv21()`, upright width/height. |
+| `core/CameraFrame` | One analysis frame: `sharpness(rect)`, `toNv21()`, upright width/height. Built from a `FrameImage`. |
+| `core/FrameImage`, `FramePlane` | YUV_420_888 planes + rotation that `CameraFrame` reads; `ImageProxy.toFrameImage()` for the camera, tests build them from generated pictures. |
 | `core/Nv21Rotation` | Tiled NV21 rotation. |
 | `core/ViewFinderView` | Viewfinder mask, border, laser, framing rect. |
 | `core/DisplayUtils` | Screen orientation helper. |
 | `zxing/BarcodeDecoder` | ML Kit (live + pictures) and ZXing (pictures) decoding to ZXing `Result`s; scan-area filter. |
+
+## `:testimages` (`testimages/src/main/java/com/vn/qrscanner/testimages/`, test-only, never shipped)
+Used as `testImplementation` and `androidTestImplementation` by `:app` and `:barcodescanner`.
+| Class | Job |
+|---|---|
+| `TestCode` | Content + format -> ZXing `BitMatrix` (QR, EAN-13, Code 128, Data Matrix...). |
+| `TestScene` | Upright grey picture: place codes (`Box` per code), noise, blur, invert. `FRAME_WIDTH/HEIGHT` = 960x1280. |
+| `YuvFrames` | Scene -> camera-like `FrameImage`/`CameraFrame` (sensor rotation, row padding, interleaved chroma) or plain NV21. |
+| `ZxingReader` | Every code in an NV21 frame with ZXing on the JVM (stands in for ML Kit in unit tests). |
+| `SceneBitmaps` (`toBitmap`) | Scene -> ARGB bitmap (gallery pictures). |
