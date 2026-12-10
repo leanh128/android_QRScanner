@@ -1,45 +1,54 @@
 ---
 name: scanning
-description: Work on QR Scanner's camera-to-result pipeline - ScanActivity, ScanViewModel, the :barcodescanner CameraView/ViewFinderView, BarcodeDecoder (ML Kit then ZXing), preview crops, gallery decoding. Use for anything about scanning behaviour, "scanner does nothing / is slow / reads wrong codes", or changing how codes are read.
+description: Work on QR Scanner's camera-to-result pipeline - ScanActivity, ScanViewModel phases, motion stability, blur check, multi-code collection, ScanCleaner/BarcodeValidator, BarcodeDecoder (ML Kit/ZXing), the :barcodescanner camera view, gallery decoding. Use for anything about scanning behaviour, "scanner does nothing / is slow / reads wrong codes", or tuning thresholds.
 ---
 
 # Scanning pipeline
 
-Feature docs (read first, update after: skill `feature-docs`): `docs/features/scanning/`.
+Feature docs (read first, update after: skill `feature-docs`): `docs/features/scanning/`. Why it is built this way: `docs/architecture/decisions/0001-scan-pipeline.md`.
+Open work (tuning, tests, known bugs): `docs/plans/roadmap.md`, `docs/plans/backlog.md`.
 
 ## Flow
-`CameraView.setupCamera` (CameraX `Preview` + `ImageAnalysis`, `STRATEGY_KEEP_ONLY_LATEST`, 4:3) -> `processImageProxy` (YUV_420_888 -> NV21, rotated upright) ->
-`ScanActivity.onPreviewFrame(data, w, h)` (remembers the frame, asks `CameraView.getFramingRectInPreview` for the scan area) ->
-`ScanViewModel.decodeFrame` (skipped while paused or < 50 ms since the last decode; cancels the previous job; `Dispatchers.Default`) ->
-`BarcodeDecoder.decode` (ML Kit, else ZXing) -> `StateFlow<ScanResultState?>` -> `ScanActivity.handleScanResult` (crop preview, save to cache, unbind camera) -> `ScanResultActivity.showResultActivity(item)`.
+`CameraView` (CameraX `ImageAnalysis` 1280x960, single-thread executor, KEEP_ONLY_LATEST) -> `ScanActivity.onPreviewFrame(CameraFrame)` -> `ScanViewModel.onCameraFrame(frame, framingRect)` ->
+phases -> `ScanResultState.Success(items)` -> `ScanActivity.handleScanResult` saves previews to cache -> `ScanResultActivity.showResultActivity(items)`.
+Gallery: `ScanActivity.galleryLauncher` -> `decodeFromUri` -> `ScanViewModel.decodeBitmap` -> same `ScanResultState` (`GalleryError` when nothing valid).
 
-Gallery: button -> `pauseScanning` + `GetContent("image/*")` -> `decodeFromUri` (`Uri.decodeBitmap`, scaled to 1280) -> `ScanViewModel.decodeBitmap` -> `BarcodeDecoder.decodeBitmap` -> `Success(result, bitmap)` or `GalleryError` (toast, resume).
+Phases (`ScanViewModel.Phase`): `WAITING_FOR_STABLE` (phone must be still: `MotionStabilityDetector`, accelerometer from `ScanActivity`) -> `SCANNING` (decode a frame every >= `DECODE_INTERVAL_MS`)
+-> `COLLECTING` (a frame held a valid code: store the next frames for `COLLECT_WINDOW_MS`) -> `PROCESSING` (decode stored frames in parallel, `ScanCollector` + `ScanCleaner` drop invalid and duplicate codes) -> result.
+Moving the phone in SCANNING/COLLECTING calls `startOver`, which bumps `session`, cancels jobs and clears frames. Blurry frames (`sharpness < MIN_SHARPNESS`) are skipped before the costly NV21 copy.
 
-## Where things are
+## Where the numbers and rules live
 | What | File |
 |---|---|
-| Decode throttle (`decodeInterval` 50 ms), pause/resume, result state | `ScanViewModel` |
-| Camera permission, CameraX binding, flash, switch camera, zoom pinch, tap-to-focus, gallery, insets, keep screen on | `ScanActivity` |
-| ML Kit then ZXing, formats list, scaling, rotations for pictures | `BarcodeDecoder` (`:barcodescanner`) |
-| Frame conversion/rotation, framing rect mapping | `CameraView` |
-| Viewfinder mask, corners, laser, frame size | `ViewFinderView` |
-| Preview crop (points padding 1.5x, 16:9; centre fallback) | `ScannerBitmapUtils` |
-| One-file preview cache | `TempPreviewFileUtils` |
+| Decode rate, collect window, store interval, max frames, `MIN_SHARPNESS` | `ScanViewModel` companion |
+| Still/move thresholds, stable duration, smoothing | `MotionStabilityDetector` companion (constructor defaults) |
+| Max codes per scan (`ScanCollector.MAX_ITEMS`), invalid/duplicate rules | `ScanCleaner.kt` |
+| 1D barcode length/charset/check digit rules | `BarcodeValidator` |
+| Which formats ML Kit/ZXing read, ML Kit vs ZXing choice, scan-area rule, image scaling | `BarcodeDecoder` (`:barcodescanner`) |
+| Analysis resolution (`ANALYSIS_WIDTH/HEIGHT`) | `CameraView` companion |
+| Sharpness measure (`SHARPNESS_SAMPLES`), NV21 copy and rotation | `CameraFrame`, `Nv21Rotation` |
+| Scan area (framing rect) and viewfinder drawing | `ViewFinderView`, `CameraView.getFramingRectInPreview` |
+| Preview crops (area, crop, bounds) | `ScannerBitmapUtils` |
+| Debug logging | `ScanLog` |
 
 ## Rules when changing it
-1. Keep heavy work off the main thread. `CameraView` already converts frames on the main executor (backlog B2): do not add to it; prefer moving the analyzer to a background executor when you touch it.
-2. A decode result must only be published for a live attempt: respect `isScanningPaused`, cancel the previous job, and reset the result after consuming it (`resetResult`).
-3. ML Kit gives text only. If you need the format or corner points, that means the ZXing path or ML Kit's `Barcode` object: change `BarcodeDecoder`'s return type deliberately and update `ScannerBitmapUtils`.
-4. Anything about *what counts as a valid code* (length, check digits, dedupe) belongs in a plain Kotlin class with a unit test, not in the ViewModel or Activity.
-5. Do not log scanned text. Do not keep frames or bitmaps beyond the one preview crop.
-6. Camera lifecycle: `onResume` rebinds, `handleScanResult` unbinds; flash state must be reset when the new camera has no flash (`updateCameraFeaturesUI`).
-7. Tuning is empirical: change one value, test on a real phone (several lighting conditions, small codes, damaged codes, 1D barcodes).
+1. Frames arrive on the analysis thread. Everything the phases touch is under `lock`; a `CameraFrame` is only valid inside `onCameraFrame` (copy with `toNv21()`, never keep the frame).
+2. Never decode or copy while holding `lock`. After any suspend call or job completion re-check `session` (and phase) before publishing.
+3. Live frames: ML Kit only. Do not add ZXing to the live path (phantom barcodes, slow). Pictures: ML Kit, then ZXing multi, then ZXing single.
+4. A code is accepted only if `ScanCleaner.isValid` says so: add new format rules to `BarcodeValidator` with a test, not in the ViewModel.
+5. `startOver` is the only way back to `WAITING_FOR_STABLE`; it must clear every job, stored frame, collector content and the stability detector.
+6. No accelerometer -> `hasMotionSensor = false` -> frames count as stable. Keep that path working. (Open risk: a sensor that exists but delivers nothing, backlog B6.)
+7. Do not swallow `CancellationException` in new suspend code (`BarcodeDecoder` does today: backlog B5).
+8. Tuning is empirical: change one constant, check on a real phone with `adb logcat -s QrScan` (and `QrScanFrame:V` for per-frame motion/sharpness), write the observed values in the constant's KDoc. Procedure: skill `testing` > Tuning.
+9. Never log scanned text in release (`ScanLog` is debug only and truncates).
 
 ## Debugging "nothing happens"
-No logging exists today. Add temporary debug logs (remove them after) around `onPreviewFrame`, `decodeFrame` and `BarcodeDecoder`, or check: camera permission granted? code inside the viewfinder frame? `isScanningPaused` stuck true (gallery picker cancelled?) ? ML Kit model available (first run needs Play Services)? Use `adb logcat *:E`.
+`adb logcat -s QrScan`: no "Phone stable" line -> motion gate (thresholds too strict, phone on a stand reading noise, or no sensor samples); "Blurry frame ignored" -> sharpness gate / focus;
+"Found N code(s)" but no result -> `ScanCleaner` removed it (validator) or `startOver` (phone moved while collecting); no lines at all -> camera permission or `CameraView` binding.
 
 ## Verify
 ```
-gradlew :app:testDebugUnitTest          # pure logic only
-gradlew :app:installDebug               # then on a phone: QR, a barcode, link and plain-text codes, a code at the frame edge (counts) and outside it (ignored), flash, switch camera, zoom, tap focus, gallery picture with and without a code, cancel the picker, deny the camera permission
+gradlew :app:testDebugUnitTest --tests "*ScanCleanerTest" --tests "*MotionStabilityDetectorTest"
+gradlew :barcodescanner:testDebugUnitTest
+gradlew :app:installDebug      # then on a phone: single QR, several QRs in the frame, a barcode, a blurry/moving view, a gallery picture, a picture with no code
 ```

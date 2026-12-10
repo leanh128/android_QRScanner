@@ -1,19 +1,27 @@
 # Backlog
 
-Known debt and ideas, found while reading the released code. Delete an entry when it is done. Code TODOs must point here (`TODO(B<n>)`).
+Review findings and debt of the merged multiple-scan work (reviewed at merge commit 7038bfd: code read, `testDebugUnitTest` 55/55 green, `assembleDebug` ok, `lintDebug` 1 error + ~50 warnings). Nothing was run on a device.
+Delete an entry when it is done. Code TODOs must point here (`TODO(B<n>)`). "Roadmap" = `docs/plans/roadmap.md` (the items needed to finish the feature are scheduled there).
 
-| Id | Item | Where | Notes |
-|---|---|---|---|
-| B1 | Hard-coded English text | `ScanActivity` ("Camera permission is required", "No QR code found in the image", "Failed to load image"), `QRGeneratorActivity` ("IO Error", "Sharing QR code"), `activity_scan.xml` ("Gallery", "Create QR") | Move to `strings.xml` in 5 languages (rule 5). Unused keys `button_search`, `back`, `title_scan` can then be reused or removed. |
-| B2 | Frame work on the main thread | `CameraView.setupCamera` (analyzer uses the main executor; YUV->NV21 and rotation per frame) | Use a background analyzer executor; check that `onPreviewFrame` callers are thread-safe (`ScanActivity.lastPreviewFrame`, `ScanViewModel` plain vars). |
-| B3 | Unused or duplicated helpers, debug leftovers | `utils/BitmapUtils.kt`, `utils/PermissionUtil.kt` (no callers); `Log.d("leon")`, `printStackTrace`, unclosed stream in `QRGeneratorActivity`; `TempPreviewFileUtils` stream without `use {}` | Delete / clean after confirming no callers. |
-| B4 | Almost no tests | only `StringExtensionsTest` (`isLink`, `toWebUri`) | Extract decisions out of `ScanActivity`/`ScanViewModel`/`ScanResultActivity` and test them; add `kotlinx-coroutines-test` (ask first). |
-| B5 | Preview may not match the decoded frame | `ScanActivity.onPreviewFrame` keeps the latest frame; the result is decoded from an earlier one | Pass the decoded frame (or its crop) with the result. |
-| B6 | Generator has no ViewModel | `QRGeneratorActivity` | Generated bitmap is lost on rotation; move state to a ViewModel, extract input rules + a test. |
-| B7 | No EU/UK consent flow for ads | `App`, ads | Google UMP SDK; decision and wording are the user's. |
-| B8 | `AdView` lifecycle not forwarded | `ScanResultActivity`, `QRGeneratorActivity` | Call `pause`/`resume`/`destroy`. |
-| B9 | No lint/CI, no string-parity check | repo | Add `lintDebug` to the release checklist or CI. |
-| B10 | Release not minified | `app/build.gradle.kts` (`isMinifyEnabled = false`) | Decide on R8 and record keep rules. |
-| B11 | Camera-less devices | manifest says camera not required | Decide what the scan screen shows when there is no camera. |
-| B12 | Search label uses a system string | `ScanResultActivity` (`android.R.string.search_go`) | Replace by an app string when B1 is done, if the look should be controlled. |
-| B13 | Larger scanner features live only on `origin/feature/multiple-scan` (local tree reset to the release) | git history | Multi-code scan, stability gate, Wi-Fi connect, result pager. Check the history before reimplementing and re-add docs/tests with them. |
+Severity: **H** blocks a release, **M** should be fixed before it, **L** can wait.
+
+| Id | Sev | Finding | Where | Fix / note |
+|---|---|---|---|---|
+| B1 | H | Lint error `MissingPermission`: `wifiManager.configuredNetworks` (API 28 path) needs location permission | `WifiUtil.kt:247` (`connectLegacy`) | The outer `try` turns a `SecurityException` into `Failed`, but handle it explicitly: check `ACCESS_FINE_LOCATION` and/or catch `SecurityException` near the call; add a `WifiUtilTest`-style test if logic is extracted. `lintDebug` must pass. |
+| B2 | H | Permissions over-declared: `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION`/`NEARBY_WIFI_DEVICES` apply to all API levels, though only API 28-29 ever ask for location and `NEARBY_WIFI_DEVICES` is never requested | `AndroidManifest.xml` | Add `android:maxSdkVersion="29"` to the location permissions, drop coarse and NEARBY if unused, update `docs/requirements/platforms.md` and the Play Data safety form. Needs the user's OK (rule 10). |
+| B3 | M | Hard-coded English text | `ScanActivity` ("Camera permission is required", "No QR code found in the image", "Failed to load image"), `QRGeneratorActivity` ("IO Error", "Sharing QR code"), `activity_scan.xml` ("Gallery", "Create QR") | Move to `strings.xml` in 5 languages (rule 5); prefer the in-app toasts (`showErrorToast`) over `Toast.makeText`. The text-result search button uses `@android:string/search_go` (system string): decide whether to own it. |
+| B4 | M | Gallery vs `onResume` race: picking a picture returns to `ScanActivity`, whose `onResume` calls `resumeScanning()` and rebinds the camera while `decodeFromUri` is still running; a camera hit can race the gallery result into `_scanResult` | `ScanActivity.onResume`, `galleryLauncher` | Track "gallery decode in progress" (ViewModel flag) and keep scanning paused until it ends. Pre-existing in v3.1, now more visible with the phases. |
+| B5 | M | `CancellationException` swallowed: `catch (e: Exception)` around `await()` in the ML Kit helpers returns an empty list on cancel, so cancelled attempts keep working (their results are dropped by `session`, but time is wasted) | `BarcodeDecoder` (`decodeWithMlKit`, `decodeAllWithMlKit`, `decodeBitmapAllWithMlKit`, `decodeBitmapWithMlKit`) and `ScanViewModel.decodeRaw`/`decodeBitmap` | Rethrow `CancellationException`. |
+| B6 | M | Sensor present but silent: if `registerListener` succeeds yet no samples arrive, `isStable` stays false and nothing is ever decoded | `ScanViewModel.nextAction`, `MotionStabilityDetector` | Add a fallback: no sample for N ms -> treat as stable (and log). |
+| B7 | M | Thresholds not tuned on devices: `MIN_SHARPNESS` (50, KDoc says so), `STILL/MOVE_THRESHOLD`, `STABLE_DURATION_MS`, `DECODE_INTERVAL_MS`, `COLLECT_WINDOW_MS` | `ScanViewModel`, `MotionStabilityDetector` | Roadmap R2 (procedure in skill `testing`). |
+| B8 | M | `ScanViewModel` untested and large (373 lines); other big files: `BarcodeDecoder` 363, `WifiUtil` 343, `ScanActivity` 321, `ViewFinderView` 316 | | Roadmap R3: add a seam (decoder interface, clock), extract the phase logic, then test it. Per-API classes for `WifiUtil`. |
+| B9 | L | Dead code: `BarcodeDecoder.decode`/`decodeBitmap` (single result) and the live ZXing path (`decodeWithZxing`, `buildLuminanceSource`, `translateResultPoints`), `utils/BitmapUtils.kt`, `utils/PermissionUtil.kt`, `WifiUtil.disconnect` | | Delete after confirming no callers (`disconnect`: decide whether API 29 should release the app-scoped link, see B10). |
+| B10 | M | API 29 "connected" is an app-scoped link (`WifiNetworkSpecifier`), not a system-wide join; the success toast and the lack of `disconnect` may mislead | `WifiUtil.connectModern`, `toast_wifi_connected` | Decide the UX (wording, or use the save dialog / suggestion API where possible); see ADR 0002. |
+| B11 | L | Up to 20 pages in the pager for 20 codes: no cap or list alternative | `ScanCollector.MAX_ITEMS`, `ScanResultActivity` | Decide a UX for many codes (lower cap, list view); test with a sheet of codes. |
+| B12 | L | Generator debt: no ViewModel (bitmap lost on rotation), `Log.d("leon", ...)`, `printStackTrace`, file stream not closed with `use {}`, hard-coded text (B3) | `QRGeneratorActivity` | Move state to a ViewModel, extract rules, add tests. |
+| B13 | L | Lint warnings: 10 images without `contentDescription`, unused resources (`toast_*`/`colorPrimary*`/`on_background` colors, `app_icon` mipmaps), obsolete `mipmap-anydpi-v26` (minSdk 28), `LockedOrientationActivity`, Robolectric 4.18.1 available, 9 `GradleDependency` | | Clean up in small commits; accessibility first. |
+| B14 | M | No EU/UK consent flow for ads | `App`, ads | Google UMP SDK; decision and wording are the user's. |
+| B15 | L | `AdView` lifecycle not forwarded | `ScanResultActivity`, `QRGeneratorActivity` | Call `pause`/`resume`/`destroy`. |
+| B16 | L | Release not minified | `app/build.gradle.kts` (`isMinifyEnabled = false`) | Decide on R8 and record keep rules (ML Kit, CameraX, ZXing). |
+| B17 | L | Camera-less devices: manifest says camera not required | | Decide what the scan screen shows without a camera. |
+| B18 | L | No CI, no string-parity check, `ScanLog` truncates but still logs 40 chars of scanned text in debug builds | repo | Add lint/tests to CI; parity script; keep logs debug-only. |

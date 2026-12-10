@@ -1,38 +1,54 @@
 # Scanning: solution
 
-How it works now. Skill: `.claude/skills/scanning/SKILL.md`.
+How it works now. Skill: `.claude/skills/scanning/SKILL.md`. Decision record: `docs/architecture/decisions/0001-scan-pipeline.md`.
 
 ## Data flow
 ```
-CameraView (CameraX Preview + ImageAnalysis KEEP_ONLY_LATEST, 4:3; :barcodescanner)
-  processImageProxy: YUV_420_888 -> NV21 -> rotated upright (on the main executor)
-  -> ScanActivity.onPreviewFrame(data, w, h)     keeps the frame (lastPreviewFrame), asks CameraView for the framing rect
-  -> ScanViewModel.decodeFrame(data, w, h, rect)  skip if paused or < 50 ms since the last decode; cancel the previous job; Dispatchers.Default
-  -> BarcodeDecoder.decode: ML Kit, else ZXing
-  -> StateFlow<ScanResultState?>  Success(result, bitmap?) | GalleryError
-  -> ScanActivity.handleScanResult: crop preview -> TempPreviewFileUtils -> unbind camera -> resetResult -> ScanResultActivity.showResultActivity(ScanResultItem)
+CameraView (CameraX ImageAnalysis 1280x960 target, KEEP_ONLY_LATEST, own single-thread executor; :barcodescanner)
+  -> ScanActivity.onPreviewFrame(CameraFrame)        framingRect from CameraView.getFramingRectInPreview
+  -> ScanViewModel.onCameraFrame(frame, rect)         phases below
+  -> StateFlow<ScanResultState?>  (Success(items) | GalleryError)
+  -> ScanActivity.handleScanResult: clear cache, save one preview per item (TempPreviewFileUtils), unbind camera, resetResult -> ScanResultActivity.showResultActivity(items)
+SensorManager accelerometer (SENSOR_DELAY_GAME) -> ScanActivity -> ScanViewModel.onAccelerometerSample -> MotionStabilityDetector
 ```
-Gallery: `galleryLauncher` (`GetContent("image/*")`) -> `decodeFromUri` (IO, `Uri.decodeBitmap` scaled to 1280, EXIF rotation) -> `ScanViewModel.decodeBitmap` (pauses scanning, `BarcodeDecoder.decodeBitmap`) -> `Success(result, bitmap)` or `GalleryError`.
+Gallery: `galleryLauncher` (`GetContent("image/*")`) -> `decodeFromUri` (IO, `Uri.decodeBitmap` scaled to 1280) -> `ScanViewModel.decodeBitmap` (pauses scanning, `BarcodeDecoder.decodeBitmapAll`, `ScanCleaner.clean`) -> `Success(items)` or `GalleryError`.
 
-## `ScanViewModel`
-- `decodeFrame`: `isScanningPaused` and `decodeInterval` (50 ms, `System.currentTimeMillis`) gate calls; `decodeJob` is cancelled before a new one starts. A non-null result is published on `scanResult`.
-- `pauseScanning`/`resumeScanning` flip the pause flag (called from the activity: `onResume`, gallery, permission result). `resetResult` clears the state after it was consumed.
-- Fields are plain `var`s; frames and lifecycle callbacks arrive on the main thread, decode jobs run on `Default`.
+## Phases (`ScanViewModel`)
+`WAITING_FOR_STABLE` -> `SCANNING` -> `COLLECTING` -> `PROCESSING` -> result (then `isScanningPaused` until the activity resumes).
+- Waiting: `MotionStabilityDetector.isStable(now)` (or no sensor).
+- Scanning: one decode at a time, at most every `DECODE_INTERVAL_MS` (50 ms). A decode with no valid code does nothing; a valid one starts collecting.
+- Collecting: frames are stored every `STORE_INTERVAL_MS` (30 ms), at most `MAX_STORED_FRAMES` (4), for `COLLECT_WINDOW_MS` (100 ms); a delayed job then moves to processing.
+- Processing: stored frames are decoded in parallel (`async`), results go into `ScanCollector` (keeps the best preview per text, max `ScanCollector.MAX_ITEMS` = 20), `drain()` runs `ScanCleaner.clean`. Empty -> `startOver`; otherwise publish `Success`.
+- `startOver(reason)` bumps `session`, cancels `decodeJob`/`collectJob`, clears frames and collector, resets the stability detector. Late results compare `session` and are dropped.
+- Frame gate before any copy: `CameraFrame.sharpness(framingRect) >= MIN_SHARPNESS` (50). `toNv21()` (full copy + rotation) only happens for frames that will be decoded or stored.
+- All mutable state is guarded by `lock` (analysis thread, sensor thread, main thread and coroutines meet there); decoding and copying happen outside it.
+- Pause/resume: `ScanActivity.onPause` -> `pauseScanning` (= `startOver`), `onResume` and camera switch -> `resumeScanning`.
 
-## `BarcodeDecoder` (`:barcodescanner`)
-- Live frame: ML Kit (`BarcodeScanning.getClient()`, NV21 `InputImage`) returns the first barcode whose bounding box intersects the framing rect; its `rawValue` becomes a ZXing `Result` without format or points. If ML Kit finds nothing, ZXing `MultiFormatReader` (all formats in `ALL_FORMATS`, `TRY_HARDER`) decodes the cropped luminance and maps result points back to the frame.
-- Picture: scaled to <= 1280 px; ML Kit first (first barcode); else ZXing on the bitmap, then rotated 90/180/270.
+## Stability (`MotionStabilityDetector`)
+Difference between consecutive accelerometer samples, smoothed (`SMOOTHING` 0.3). Stable after being below `STILL_THRESHOLD` (0.3 m/s²) for `STABLE_DURATION_MS` (80 ms); unstable above `MOVE_THRESHOLD` (0.8): hysteresis. A constant-speed pan is not seen (accelerometers sense acceleration). Values are not tuned on devices.
 
-## Preview crop (`ScannerBitmapUtils`)
-From result points: bounding box x 1.5, 16:9. Without points (ML Kit): centre square of half the short side. Camera frames are cropped through `YuvImage.compressToJpeg` (quality 90); pictures through `Bitmap.createBitmap`. `TempPreviewFileUtils.saveBitmapToCache` keeps exactly one JPEG (quality 80) in `cache/scan_previews`.
+## Sharpness (`CameraFrame.sharpness`)
+Variance of the Laplacian of the luminance inside the scan area, sampled on a grid of about `SHARPNESS_SAMPLES` (160) points along the short side, so cost and score do not depend on the resolution. Area is mapped from upright to sensor coordinates (`toSensorRect`). `MIN_SHARPNESS` = 50 is not tuned on devices.
 
-## Camera and viewfinder
-`ScanActivity` binds via `ProcessCameraProvider` in `startCamera` (also on every `onResume`); `setupCameraGestures` handles pinch zoom (`setZoomRatio`) and tap focus (`FocusMeteringAction`, 3 s). `ViewFinderView` draws mask, corners and laser; `CameraView.getFramingRectInPreview` converts the frame to image coordinates.
+## Decoding (`BarcodeDecoder`, `:barcodescanner`)
+- Live: `decodeAll` = ML Kit only. Codes whose box centre is outside `framingRect` are dropped. Corner points and the ZXing-style format are carried in the ZXing `Result` for previews and validation.
+- Picture: scaled to <= 1280 px; ML Kit (all codes), else ZXing multi-reader (also inverted), else single ZXing with 90/180/270 rotations (points dropped when rotated).
+- `decode` / `decodeBitmap` (single result) remain in the object but are not called by the app (backlog B9).
+
+## Cleaning
+`ScanCleaner.isValid`: non-empty, no control/replacement characters, `BarcodeValidator` (EAN/UPC/RSS-14/ITF check digits and lengths, Code 39/Codabar charsets), not scheme-only, `WIFI:` must parse via `QrCodeUtils.detect`. `removeDuplicates` keeps first position, best `quality` (preview pixel area).
+
+## Previews (`ScannerBitmapUtils`)
+Crop around the code's points (x 1.5, 16:9), centre fallback without points. `previewArea` gives the pixel area without building the bitmap (used to decide whether a new sighting beats the held one). `TempPreviewFileUtils` stores one JPEG (quality 80) per item as `preview_<uuid>.jpg` in `cache/scan_previews`.
+
+## Where the numbers live
+`ScanViewModel` companion (intervals, window, frames, `MIN_SHARPNESS`), `MotionStabilityDetector` companion, `ScanCollector.MAX_ITEMS`, `CameraFrame.SHARPNESS_SAMPLES`, `CameraView` (`ANALYSIS_WIDTH/HEIGHT`), `BarcodeDecoder.MAX_DIMENSION`/`ALL_FORMATS`.
+
+## Logging (`ScanLog`)
+Debug builds only (`BuildConfig.DEBUG`). Tag `QrScan`: phase changes, decode timings, found codes (text truncated to 40 chars). Tag `QrScanFrame` (verbose): one line per frame.
 
 ## Tests
-None for this feature. Checked on a device (see skill `testing`).
+`ScanCleanerTest` (cleaning, dedupe, validator rules, collector), `MotionStabilityDetectorTest`, `Nv21RotationTest` (library). Not unit tested: `ScanViewModel` phases, `BarcodeDecoder`, `CameraFrame`, camera binding: checked on a device.
 
 ## Why it is built this way
-- ML Kit first because it is more tolerant of angle, blur and damage than ZXing; ZXing remains as a fallback and for formats ML Kit misses.
-- A fixed 50 ms throttle and cancelling the previous job keep the CPU load low without a state machine.
-- `:barcodescanner` is a separate module so camera/decoder code stays free of app screens.
+Short version (details in ADR 0001): stability gate + blur gate + a short collect window replace "decode every frame, take the first hit"; sessions instead of in-place cancelling; previews only for new or clearer sightings; ML Kit-only live path; separate `:barcodescanner` module.

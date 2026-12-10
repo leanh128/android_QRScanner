@@ -6,4 +6,4 @@
 4. The banner never overlaps content or controls and does not imitate app UI; there is no placeholder when an ad fails to load.
 5. Scanned or generated content is never given to the ads SDK.
 6. The app initialises the Mobile Ads SDK once at start (`App`).
-7. A consent (EU/UK) flow is **not** implemented yet: tracked in `docs/plans/backlog.md`; the Play Data safety form must match what the SDK collects (`docs/requirements/platforms.md`).
+7. A consent (EU/UK) flow is **not** implemented yet: tracked in `docs/plans/backlog.md` (B14); the Play Data safety form must match what the SDK collects (`docs/requirements/platforms.md`).

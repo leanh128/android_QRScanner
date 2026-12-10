@@ -12,4 +12,4 @@ Skill: `.claude/skills/ads/SKILL.md`.
 ## Why it is built this way
 - One unit string with per-build-type values keeps real IDs out of debug builds without code branches.
 - The scan screen has no ad so the camera view and focus gestures are never disturbed and no ad request happens before the user has a result.
-- The `AdView`s are not given lifecycle callbacks (`pause`/`resume`/`destroy`) today; add them if one lives longer than its activity.
+- The `AdView`s are not given lifecycle callbacks (`pause`/`resume`/`destroy`) today (backlog B15); add them if one lives longer than its activity.

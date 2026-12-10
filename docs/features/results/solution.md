@@ -1,22 +1,33 @@
 # Results: solution
 
-How it works now. Skill: `.claude/skills/result-screens/SKILL.md`.
+How it works now. Skill: `.claude/skills/result-screens/SKILL.md`. Decision record: `docs/architecture/decisions/0002-wifi-connect-by-api-level.md`.
 
 ## Classes
 | Class | Job |
 |---|---|
-| `ScanResultActivity` | The whole screen: view binding, ad load, reads the item, shows text and preview, chooses and performs the action. `showResultActivity(context, item)` is the entry point. |
-| `ScanResultItem` (same file) | Parcelable: `result` text and `previewPath` (cache file or null). Passed in the intent extra `scan.result`. |
-| `String.isLink()`, `String.toWebUri()` (`extensions/StringExtensions.kt`) | Link detection (`Patterns.WEB_URL`) and `https://` completion. |
-| `TempPreviewFileUtils` | Single preview file in `cache/scan_previews`: `saveBitmapToCache` (clears the folder first), `clearCache(context, exceptPath)` (called by the result screen to delete everything but its own file). |
+| `ScanResultActivity` | Toolbar, `AdView`, `ViewPager2` (`ResultPagerAdapter`: one fragment per `QrCodeType`), page indicator. `showResultActivity(context, items)` is the entry point (Parcelable list in the intent). |
+| `ScanResultsViewModel` | Pages (`ResultPage(item, type)`) from `SavedStateHandle` extras; current index; list of preview paths. |
+| `ScanResultItem` | Parcelable (`result` text, `previewPath` cache file). |
+| `UrlResultFragment`, `TextResultFragment`, `WifiResultFragment` | One layout/binding each; collect state and events with `repeatOnLifecycle(STARTED)`. |
+| `ScanResultViewModel` | Per page for URL/text (and the shared header of Wi-Fi): `ScanResultUiState(result, type, preview)` (preview bitmap decoded from the cache path on IO), events `OpenUrl`, `Search`. |
+| `WifiResultViewModel` + `WifiGateway` | Wi-Fi decisions and events (`RequestPermission`, `OpenWifiSettings`, `LaunchSaveDialog`, `ShowResult`, `PermissionDenied`); `DefaultWifiGateway` wraps `WifiUtil`. |
+| `WifiUtil` | `WifiManager`/`ConnectivityManager` work: enabled check, settings panel, validation, API 30+ save intent + result parsing, API 29 `WifiNetworkSpecifier` request, API 28 legacy add/enable and wait. Results are `WifiConnectResult` (`Success`, `Failed`, `InvalidConfig`, `UnsupportedSecurity`, `Saved`, `Cancelled`). |
+| `QrCodeUtils` | `detect(text)` -> `QrCodeType` (`Wifi`, `Url`, `Text`); Wi-Fi parser (escaped separators, quoted values, security type, hidden flag); `openUrl`, `searchWeb`. `String.isLink()` in `extensions`. |
+| `ToastHost`, `ToastView`, `showSuccessToast`... | Queued toast bubbles on the activity's content root (one host per root, queue capped at 3, 2 s each). |
+| `TempPreviewFileUtils` | Preview crops in `cache/scan_previews`: saved by `ScanActivity`, all other files cleared by the result screen. |
 
 ## Flow
-`ScanActivity.handleScanResult` -> `ScanResultItem(text, previewPath)` -> `ScanResultActivity.onCreate`: `adView.loadAd`, read extra (`IntentCompat.getParcelableExtra`), `clearCache(keep own preview)`, `tvResult.text`, `ivPreview` (decoded with `BitmapFactory.decodeFile` on the main thread), button text (`button_open_link` or `android.R.string.search_go`), click -> `handleResultAction`:
-link -> `ACTION_VIEW` with `toWebUri()`; text -> `ACTION_WEB_SEARCH` with `SearchManager.QUERY`.
+`ScanActivity` -> `ScanResultActivity.showResultActivity(items)` -> `ScanResultsViewModel.pages` -> fragment per type. Fragment click -> its ViewModel (`onActionClick`) -> event -> fragment performs it (open browser, ask permission, launch save dialog, show toast).
+
+## Wi-Fi decision (`WifiResultViewModel.onActionClick`)
+Ignore while connecting; refresh Wi-Fi state; Wi-Fi off -> `OpenWifiSettings`; API >= 30 -> `connect()`; permission held -> `connect()`; else `RequestPermission` (`gateway.requiredPermission`: fine location below API 33, `NEARBY_WIFI_DEVICES` from 33; in practice only reached on API 28-29 because 30+ returns earlier).
+`connect()`: validate (`InvalidConfig`/`UnsupportedSecurity` event) -> API 30+: `LaunchSaveDialog`; else in-app connect with `connecting = true`. The fragment registers a `WIFI_STATE_CHANGED` receiver only between `onStart` and `onStop`.
 
 ## Tests
-`StringExtensionsTest` covers `isLink` and `toWebUri`. The activity is checked on a device.
+`ScanResultsViewModelTest`, `ScanResultViewModelTest`, `WifiResultViewModelTest` (fake gateway, API branches), `WifiUtilTest` (validation, result parsing), `QrCodeUtilsTest`, `StringExtensionsTest`, `ToastHostTest`. Connect paths in `WifiUtil` and the fragments are checked on devices.
 
 ## Why it is built this way
-- The item is a small Parcelable with a file path, not a Bitmap, so the intent stays small and the screen restores after rotation.
-- The system search label is used so the button text follows the device language without a new string.
+- Fragments per type with their own ViewModels: adding a type does not touch the others; the Wi-Fi flow stays testable behind `WifiGateway`.
+- Data via intent extras + `SavedStateHandle` and previews as file paths: the screen restores after process death without large bundles.
+- One-shot events through a `Channel` (not state) so a rotation does not re-open a link or re-ask a permission.
+- API 30+ uses the system save dialog: no location permission and no background connection handling in the app.

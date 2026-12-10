@@ -7,9 +7,9 @@ Generate click -> trimmed text -> `QRCodeWriter().encode(text, QR_CODE, 400, 400
 Share click -> `FileProvider.getUriForFile` (authority `${applicationId}.file_provider`) -> `ACTION_SEND` `image/jpeg` with read-URI grant -> chooser.
 
 ## Notes
-- The screen holds all its logic in the activity (no ViewModel): the generated bitmap is not restored after rotation. See `docs/plans/backlog.md`.
+- The screen holds all its logic in the activity (no ViewModel): the generated bitmap is not restored after rotation. See `docs/plans/backlog.md` (B12).
 - `FLAG_KEEP_SCREEN_ON` is set when a code is generated and cleared in `onStop`.
-- Leftovers (backlog B3): `Log.d("leon", ...)` lines, `printStackTrace`, the image file stream is not closed with `use {}`.
+- Leftovers (backlog B12): `Log.d("leon", ...)` lines, `printStackTrace`, the image file stream is not closed with `use {}`.
 - Constants: `BITMATRIX_SIZE`, `GENERATED_FILE_NAME`, `SHARE_DIR` in the companion.
 
 ## Tests

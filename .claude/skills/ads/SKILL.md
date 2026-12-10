@@ -8,7 +8,7 @@ description: Add or change QR Scanner's AdMob banners (result screen, generator 
 Feature docs (read first, update after: skill `feature-docs`): `docs/features/ads/`.
 
 Banner ads only, on two screens: `ScanResultActivity` (`LARGE_BANNER`, bottom of `activity_scan_result.xml`) and `QRGeneratorActivity` (`FULL_BANNER`, `activity_qr_generator.xml`).
-**No ads on the camera screen, no interstitials, no rewarded ads.**
+**No ads on the camera screen, no interstitials, no rewarded ads, no ads inside the pager fragments** (the banner sits under the `ViewPager2` in the activity).
 
 ## Where things are
 - `App.onCreate`: `MobileAds.initialize(this)`.
