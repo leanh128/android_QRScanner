@@ -13,7 +13,7 @@ Skill: `.claude/skills/build-release/SKILL.md`.
 See CLAUDE.md. Verified with `JAVA_HOME` set to a JDK 21: `gradlew testDebugUnitTest :app:assembleDebug` succeed (58 tests, 0 failures); `gradlew :app:lintDebug` passes with 0 errors and 48 warnings (backlog B13).
 
 ## Store assets
-`store/source/generate_store_assets.py` (Pillow + qrcode, Windows Segoe UI fonts) draws the icon, feature graphic and four mock phone screenshots (scan, open link, search, generate) with the app's palette into `store/icon`, `store/feature_graphic`, `store/screenshots/phone`.
+`store/source/generate_store_assets.py` (Pillow + numpy + qrcode; Segoe UI on Windows, Helvetica Neue on macOS) draws the icon (via `generate_app_icon.py`), feature graphic and five mock phone screenshots (scan, multi-scan with code boxes, open link with the page indicator, Wi-Fi, generate with Share) on the icon's pink-to-blue gradient, using the app's current theme (blue toolbars, black camera bars). The mock screens are hand-drawn copies of the layouts: update them when a screen changes into `store/icon`, `store/feature_graphic`, `store/screenshots/phone`.
 
 ## Why it is built this way
 - Version catalog + two small modules keep dependency upgrades one-file changes.

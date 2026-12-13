@@ -5,43 +5,50 @@ Generates the Google Play store assets for QR Scanner into ../ (the "store" fold
     store/feature_graphic/feature_graphic_1024x500.png
     store/screenshots/phone/0N_*.png         1080x1920 phone screenshots
 
-Requires: Pillow, qrcode  (pip install pillow qrcode)
-Fonts: Segoe UI (Windows). Change FONT_* below for other platforms.
+The screenshots are mock screens drawn here, not real captures: keep them in step with the app
+(theme colours, layouts, strings) whenever the UI changes. They show no real ads and no real data.
+
+Requires: Pillow, numpy, qrcode  (pip install pillow numpy qrcode)
+Fonts: Segoe UI on Windows, Helvetica Neue on macOS (first one found; see FONTS below).
+Run from the repository root:  python store/source/generate_store_assets.py
 """
 import math
 import os
 import random
 
+import numpy as np
 import qrcode
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 import generate_app_icon
 
 OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-FONT_REG = "C:/Windows/Fonts/segoeui.ttf"
-FONT_SEMI = "C:/Windows/Fonts/seguisb.ttf"
-FONT_BOLD = "C:/Windows/Fonts/segoeuib.ttf"
+
+# (regular, semi-bold, bold) as (path, collection index) candidates, tried in order.
+FONTS = [
+    (("C:/Windows/Fonts/segoeui.ttf", 0), ("C:/Windows/Fonts/seguisb.ttf", 0), ("C:/Windows/Fonts/segoeuib.ttf", 0)),
+    (("/System/Library/Fonts/HelveticaNeue.ttc", 0), ("/System/Library/Fonts/HelveticaNeue.ttc", 10), ("/System/Library/Fonts/HelveticaNeue.ttc", 1)),
+    (("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0), ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0), ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0)),
+]
+FONT_SET = next(f for f in FONTS if all(os.path.exists(p) for p, _ in f))
 
 SS = 2  # supersampling factor
 
-# --- brand colours -----------------------------------------------------------
-RED_LIGHT = (255, 82, 82)
-RED = (229, 57, 53)
-RED_DARK = (183, 28, 28)
+# --- colours -----------------------------------------------------------------
 WHITE = (255, 255, 255)
-# app palette (from res/values/colors.xml and drawables)
-TEAL = (0x26, 0xA6, 0x9A)
-TEAL_DARK = (0x00, 0x69, 0x5C)
-TEAL_DEEP = (0x00, 0x4D, 0x40)
-TEAL_BOX = (0x00, 0x96, 0x88)
-BLUE = (0x21, 0x96, 0xF3)
-BTN_RED = (0xF4, 0x43, 0x36)
+# app palette (res/values/colors.xml)
+PRIMARY = (0x21, 0x96, 0xF3)
+PRIMARY_DARK = (0x19, 0x76, 0xD2)
+TEXT_BG = (0xF5, 0xF5, 0xF5)
+VF_BORDER = (0xAF, 0xED, 0x44)   # viewfinder_border
+VF_LASER = (0xCC, 0x00, 0x00)    # viewfinder_laser
+BOX_YELLOW = (0xFF, 0xEB, 0x3B)  # detected-code boxes (CodeBoxesOverlayView)
 
 
 # --- helpers -------------------------------------------------------------------
 def font(size, weight="reg"):
-    path = {"reg": FONT_REG, "semi": FONT_SEMI, "bold": FONT_BOLD}[weight]
-    return ImageFont.truetype(path, int(round(size)))
+    path, index = FONT_SET[{"reg": 0, "semi": 1, "bold": 2}[weight]]
+    return ImageFont.truetype(path, int(round(size)), index=index)
 
 
 def layer(size):
@@ -140,9 +147,16 @@ def text_wrap(d, text, fnt, max_w):
 
 
 def bg_brand(size):
-    """Red brand background with soft decorative circles."""
+    """The app icon's red-pink -> blue gradient with soft decorative circles."""
     w, h = size
-    img = gradient(size, RED_LIGHT, RED_DARK)
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    t = (xs / max(w - 1, 1) + ys / max(h - 1, 1)) / 2.0
+    out = np.zeros((h, w, 3), np.float32)
+    for (t0, c0), (t1, c1) in zip(generate_app_icon.BG_STOPS, generate_app_icon.BG_STOPS[1:]):
+        m = (t >= t0) & (t <= t1)
+        kk = ((t - t0) / (t1 - t0))[m][:, None]
+        out[m] = np.array(c0) * (1 - kk) + np.array(c1) * kk
+    img = Image.fromarray(out.astype(np.uint8), "RGB").convert("RGBA")
     deco = layer(size)
     dd = ImageDraw.Draw(deco)
     dd.ellipse([-w * 0.35, -h * 0.12, w * 0.55, h * 0.30], fill=(255, 255, 255, 22))
@@ -153,14 +167,6 @@ def bg_brand(size):
 
 
 # --- store icon ---------------------------------------------------------------
-def finder(d, x, y, s, color, bg):
-    """QR finder pattern with rounded modules."""
-    d.rounded_rectangle([x, y, x + s, y + s], s * 0.22, fill=color)
-    m = s / 7
-    d.rounded_rectangle([x + m, y + m, x + s - m, y + s - m], s * 0.12, fill=bg)
-    d.rounded_rectangle([x + 2 * m, y + 2 * m, x + s - 2 * m, y + s - 2 * m], s * 0.08, fill=color)
-
-
 def make_icon(size=512):
     """The app icon (red-pink -> blue gradient); drawn by generate_app_icon.py."""
     return generate_app_icon.full_icon(size, 1.0).convert("RGB")
@@ -172,49 +178,107 @@ def sorted_box(x0, y0, x1, y1):
 
 # --- in-app screens (drawn in dp on a 360x756 canvas) --------------------------
 SCREEN_DP = (360, 756)
+STATUS_DP = 24   # status bar height
+NAV_DP = 24      # gesture bar height
+BAR_DP = 56      # app toolbar height (result / generator)
 
 
-def status_bar(img, k, d):
-    d.rectangle([0, 0, 360 * k, 28 * k], fill=TEAL_DEEP)
-    d.text((18 * k, 14 * k), "9:41", font=font(12 * k, "semi"), fill=WHITE, anchor="lm")
-    # wifi + battery
+def status_bar(img, k, d, color):
+    d.rectangle([0, 0, 360 * k, STATUS_DP * k], fill=color)
+    d.text((18 * k, 12 * k), "9:41", font=font(12 * k, "semi"), fill=WHITE, anchor="lm")
     bx = 360 * k - 24 * k
-    d.rounded_rectangle([bx - 18 * k, 9 * k, bx + 2 * k, 19 * k], 2.5 * k, outline=WHITE, width=max(1, int(1.2 * k)))
-    d.rectangle([bx - 16 * k, 11 * k, bx - 5 * k, 17 * k], fill=WHITE)
-    d.rectangle([bx + 3 * k, 12 * k, bx + 4.5 * k, 16 * k], fill=WHITE)
+    d.rounded_rectangle([bx - 18 * k, 8 * k, bx + 2 * k, 17 * k], 2.5 * k, outline=WHITE, width=max(1, int(1.2 * k)))
+    d.rectangle([bx - 16 * k, 10 * k, bx - 5 * k, 15 * k], fill=WHITE)
+    d.rectangle([bx + 3 * k, 11 * k, bx + 4.5 * k, 14 * k], fill=WHITE)
     wx = bx - 34 * k
-    for i, r in enumerate([9, 6, 3]):
-        d.arc([wx - r * k, 18 * k - r * k, wx + r * k, 18 * k + r * k], 225, 315, fill=WHITE, width=max(1, int(1.4 * k)))
-    d.ellipse([wx - 1 * k, 17 * k, wx + 1 * k, 19 * k], fill=WHITE)
+    for r in [9, 6, 3]:
+        d.arc([wx - r * k, 17 * k - r * k, wx + r * k, 17 * k + r * k], 225, 315, fill=WHITE, width=max(1, int(1.4 * k)))
+    d.ellipse([wx - 1 * k, 16 * k, wx + 1 * k, 18 * k], fill=WHITE)
 
 
-def app_bar(img, k, d, title, icon=True):
-    d.rectangle([0, 28 * k, 360 * k, 84 * k], fill=TEAL_DARK)
-    d.text((180 * k, 56 * k), title, font=font(16 * k, "bold"), fill=WHITE, anchor="mm")
-    if icon:  # ic_new: document with plus
-        cx, cy, s = 360 * k - 8 * k - 20 * k, 56 * k, k
-        x, y = cx - 7 * s, cy - 9 * s
-        d.polygon([(x, y), (x + 9 * s, y), (x + 14 * s, y + 5 * s), (x + 14 * s, y + 18 * s), (x, y + 18 * s)], fill=WHITE)
-        d.polygon([(x + 9 * s, y), (x + 9 * s, y + 5 * s), (x + 14 * s, y + 5 * s)], fill=(200, 230, 225))
-        pc = (x + 7 * s, y + 11.5 * s)
-        d.rectangle([pc[0] - 3.5 * s, pc[1] - 0.9 * s, pc[0] + 3.5 * s, pc[1] + 0.9 * s], fill=TEAL_DARK)
-        d.rectangle([pc[0] - 0.9 * s, pc[1] - 3.5 * s, pc[0] + 0.9 * s, pc[1] + 3.5 * s], fill=TEAL_DARK)
-
-
-def nav_bar(img, k, d):
+def nav_bar(img, k, d, bg, fg):
     H = SCREEN_DP[1] * k
-    d.rectangle([0, H - 22 * k, 360 * k, H], fill=TEAL_DARK)
-    d.rounded_rectangle([130 * k, H - 11 * k, 230 * k, H - 8 * k], 1.5 * k, fill=WHITE)
+    d.rectangle([0, H - NAV_DP * k, 360 * k, H], fill=bg)
+    d.rounded_rectangle([130 * k, H - 11 * k, 230 * k, H - 8 * k], 1.5 * k, fill=fg)
 
 
-def camera_scene(k, w_dp, h_dp, content):
-    """Fake camera feed: dark room, wooden desk, paper card with a QR code / barcode."""
+def toolbar(img, k, d, title):
+    """Blue MaterialToolbar with a back arrow and a centred title, below the status bar."""
+    y0 = STATUS_DP * k
+    d.rectangle([0, y0, 360 * k, y0 + BAR_DP * k], fill=PRIMARY)
+    cy = y0 + BAR_DP * k / 2
+    d.line([(30 * k, cy), (14 * k, cy)], fill=WHITE, width=max(2, int(2 * k)))
+    d.line([(21 * k, cy - 7 * k), (14 * k, cy), (21 * k, cy + 7 * k)], fill=WHITE, width=max(2, int(2 * k)))
+    d.text((180 * k, cy), title, font=font(20 * k, "semi"), fill=WHITE, anchor="mm")
+
+
+def pill_button(img, k, cx, y, label, icon=None, w=None, fsize=15):
+    """Material3 filled button: primary colour, fully rounded, white label."""
+    d = ImageDraw.Draw(img)
+    fnt = font(fsize * k, "semi")
+    tw = d.textlength(label, font=fnt)
+    pad = 24 * k + (28 * k if icon else 0)
+    bw = w or (tw + 2 * pad - (24 * k if icon else 0))
+    h = 40 * k
+    shadow(img, (cx - bw / 2, y + 2 * k, cx + bw / 2, y + h), h / 2, 3 * k, 50, (0, 2 * k))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([cx - bw / 2, y, cx + bw / 2, y + h], h / 2, fill=PRIMARY)
+    tx = cx
+    if icon == "wifi":
+        tx = cx + 12 * k
+        ix, iy = cx - bw / 2 + 20 * k, y + h / 2 + 5 * k
+        for r in (10, 6.5, 3.2):
+            d.arc([ix - r * k, iy - r * k, ix + r * k, iy + r * k], 225, 315, fill=WHITE, width=max(2, int(1.8 * k)))
+        d.ellipse([ix - 1.5 * k, iy - 1.5 * k, ix + 1.5 * k, iy + 1.5 * k], fill=WHITE)
+    elif icon == "share":
+        tx = cx + 12 * k
+        ix, iy = cx - bw / 2 + 21 * k, y + h / 2
+        pts = [(ix + 5 * k, iy - 7 * k), (ix - 5 * k, iy), (ix + 5 * k, iy + 7 * k)]
+        d.line([pts[0], pts[1], pts[2]], fill=WHITE, width=max(2, int(1.5 * k)))
+        for q in pts:
+            d.ellipse([q[0] - 3 * k, q[1] - 3 * k, q[0] + 3 * k, q[1] + 3 * k], fill=WHITE)
+    d.text((tx, y + h / 2), label, font=fnt, fill=WHITE, anchor="mm")
+
+
+def page_indicator(img, k, y, index, total):
+    """PageIndicatorView: an 'n of total' pill over a segmented bar."""
+    d = ImageDraw.Draw(img)
+    label = f"{index + 1} of {total}"
+    fnt = font(14 * k, "bold")
+    tw = d.textlength(label, font=fnt)
+    pw, ph = tw + 28 * k, 28 * k
+    x0 = 180 * k - pw / 2
+    pill = layer(img.size)
+    ImageDraw.Draw(pill).rounded_rectangle([x0, y, x0 + pw, y + ph], 16 * k, fill=PRIMARY + (31,))
+    img.alpha_composite(pill)
+    d = ImageDraw.Draw(img)
+    d.text((180 * k, y + ph / 2), label, font=fnt, fill=PRIMARY, anchor="mm")
+    # segments: weight 2.5 for the current one, 1 for the others, 2 dp gaps, 24 dp side padding
+    by, bh = y + ph + 10 * k, 5 * k
+    avail = 312 * k - total * 4 * k
+    unit = avail / (total - 1 + 2.5)
+    x = 24 * k
+    for i in range(total):
+        w = unit * (2.5 if i == index else 1) + 0
+        x += 2 * k
+        col = PRIMARY if i == index else (PRIMARY + (115,) if i < index else (0, 0, 0, 46))
+        seg = layer(img.size)
+        ImageDraw.Draw(seg).rounded_rectangle([x, by, x + w, by + bh], bh / 2, fill=col)
+        img.alpha_composite(seg)
+        x += w + 2 * k
+    return by + bh
+
+
+# --- fake camera -----------------------------------------------------------------
+def camera_scene(k, w_dp, h_dp, cards):
+    """Fake camera feed: dark room, wooden desk, paper cards with QR codes / barcodes.
+
+    Returns the scene and, per card, the code's box (x0, y0, x1, y1) in scene pixels.
+    """
     W, H = int(w_dp * k), int(h_dp * k)
     scene = gradient((W, H), (38, 50, 56), (20, 28, 33), diagonal=False)
-    # desk (lower 55%)
     desk = gradient((W, int(H * 0.56)), (120, 85, 60), (70, 48, 34), diagonal=False)
     scene.paste(desk, (0, int(H * 0.44)))
-    # bokeh blobs
     bk = layer((W, H))
     bd = ImageDraw.Draw(bk)
     random.seed(3)
@@ -224,151 +288,217 @@ def camera_scene(k, w_dp, h_dp, content):
         c = random.choice([(255, 214, 140), (150, 205, 255), (255, 255, 255)])
         bd.ellipse([x - r, y - r, x + r, y + r], fill=c + (random.randint(30, 70),))
     scene.alpha_composite(bk.filter(ImageFilter.GaussianBlur(7 * k)))
-    # card
-    cs = 180 * k
-    card = layer((int(cs), int(cs)))
-    cd = ImageDraw.Draw(card)
-    cd.rounded_rectangle([0, 0, cs - 1, cs - 1], 10 * k, fill=(250, 250, 248, 255))
-    if content["type"] == "qr":
-        m = qr_matrix(content["data"], qrcode.constants.ERROR_CORRECT_L)
-        pad = 20 * k
-        draw_qr(cd, int(pad), int(pad), int(cs - 2 * pad), m, (20, 20, 20))
-    else:
-        cd.text((cs / 2, 32 * k), "ISBN 978-0-20-163361-0", font=font(10 * k, "semi"), fill=(40, 40, 40), anchor="mm")
-        draw_ean13(cd, 20 * k, 50 * k, cs - 40 * k, 90 * k)
-        cd.text((cs / 2, 155 * k), "9 780201 633610", font=font(13 * k, "semi"), fill=(30, 30, 30), anchor="mm")
-    card = card.rotate(content.get("angle", 5), resample=Image.BICUBIC, expand=True)
-    cx, cy = W // 2 - card.width // 2, int(H * 0.50) - card.height // 2
-    sh = layer((W, H))
-    sh.paste((0, 0, 0, 120), (cx + int(5 * k), cy + int(10 * k)), card.split()[3])
-    scene.alpha_composite(sh.filter(ImageFilter.GaussianBlur(9 * k)))
-    scene.alpha_composite(card, (cx, cy))
-    return scene, (W // 2, int(H * 0.50))
+
+    boxes = []
+    for c in cards:
+        cs = int(c.get("size", 180) * k)
+        card = layer((cs, cs))
+        cd = ImageDraw.Draw(card)
+        cd.rounded_rectangle([0, 0, cs - 1, cs - 1], 10 * k, fill=(250, 250, 248, 255))
+        s = cs / 180
+        if c["type"] == "qr":
+            m = qr_matrix(c["data"], qrcode.constants.ERROR_CORRECT_L)
+            pad = 20 * s
+            draw_qr(cd, int(pad), int(pad), int(cs - 2 * pad), m, (20, 20, 20))
+            inner = 20 * s
+        else:
+            cd.text((cs / 2, 32 * s), "ISBN 978-0-20-163361-0", font=font(10 * s, "semi"), fill=(40, 40, 40), anchor="mm")
+            draw_ean13(cd, 20 * s, 50 * s, cs - 40 * s, 90 * s)
+            cd.text((cs / 2, 155 * s), "9 780201 633610", font=font(13 * s, "semi"), fill=(30, 30, 30), anchor="mm")
+            inner = 14 * s
+        card = card.rotate(c.get("angle", 5), resample=Image.BICUBIC, expand=True)
+        cx, cy = int(W * c.get("fx", 0.5)), int(H * c.get("fy", 0.5))
+        x0, y0 = cx - card.width // 2, cy - card.height // 2
+        sh = layer((W, H))
+        sh.paste((0, 0, 0, 120), (x0 + int(5 * k), y0 + int(10 * k)), card.split()[3])
+        scene.alpha_composite(sh.filter(ImageFilter.GaussianBlur(9 * k)))
+        scene.alpha_composite(card, (x0, y0))
+        boxes.append((x0 + inner * 0.9, y0 + inner * 0.9, x0 + card.width - inner * 0.9, y0 + card.height - inner * 0.9))
+    return scene, boxes
 
 
-def screen_scan(W, content):
+SCAN_CARD = {"type": "qr", "data": "https://www.example.com/menu", "angle": 5}
+MULTI_CARDS = [
+    {"type": "qr", "data": "https://www.example.com/menu", "angle": -6, "size": 112, "fx": 0.30, "fy": 0.25},
+    {"type": "qr", "data": "WIFI:S:CafeGuest;T:WPA;P:welcome2024;;", "angle": 8, "size": 112, "fx": 0.72, "fy": 0.40},
+    {"type": "bar", "angle": -3, "size": 118, "fx": 0.50, "fy": 0.66},
+]
+
+
+def draw_icon_flash(d, cx, cy, k):
+    s = k
+    d.polygon([(cx + 2 * s, cy - 11 * s), (cx - 6 * s, cy + 1 * s), (cx - 1 * s, cy + 1 * s),
+               (cx - 3 * s, cy + 11 * s), (cx + 6 * s, cy - 2 * s), (cx + 1 * s, cy - 2 * s)], fill=WHITE)
+
+
+def draw_icon_switch(d, cx, cy, k):
+    s = k
+    for sign in (1, -1):
+        d.arc([cx - 8 * s, cy - 8 * s, cx + 8 * s, cy + 8 * s], 200 if sign == 1 else 20, 330 if sign == 1 else 150,
+              fill=WHITE, width=max(2, int(2 * s)))
+        ex, ey = cx + sign * 7.5 * s, cy - sign * 3 * s
+        d.polygon([(ex - 4 * s, ey + sign * 0), (ex + 4 * s, ey), (ex, ey + sign * 5 * s)], fill=WHITE)
+
+
+def draw_icon_gallery(d, cx, cy, k):
+    s = k
+    d.rounded_rectangle([cx - 11 * s, cy - 11 * s, cx + 11 * s, cy + 11 * s], 3 * s, outline=WHITE, width=max(2, int(2 * s)))
+    d.polygon([(cx - 8 * s, cy + 8 * s), (cx - 2 * s, cy - 1 * s), (cx + 2 * s, cy + 4 * s), (cx + 5 * s, cy + 1 * s), (cx + 9 * s, cy + 8 * s)], fill=WHITE)
+    d.ellipse([cx + 2 * s, cy - 8 * s, cx + 6 * s, cy - 4 * s], fill=WHITE)
+
+
+def draw_icon_create(d, cx, cy, k):
+    s = k
+    x, y = cx - 9 * s, cy - 12 * s
+    d.polygon([(x, y), (x + 12 * s, y), (x + 18 * s, y + 6 * s), (x + 18 * s, y + 24 * s), (x, y + 24 * s)], fill=WHITE)
+    pc = (x + 9 * s, y + 15 * s)
+    d.rectangle([pc[0] - 5 * s, pc[1] - 1.2 * s, pc[0] + 5 * s, pc[1] + 1.2 * s], fill=(0, 0, 0))
+    d.rectangle([pc[0] - 1.2 * s, pc[1] - 5 * s, pc[0] + 1.2 * s, pc[1] + 5 * s], fill=(0, 0, 0))
+
+
+def screen_scan(W, cards, boxes=False):
+    """Scan screen: camera under black bars. boxes=True is the frozen picture with code boxes."""
     k = W / 360
     H = int(SCREEN_DP[1] * k)
-    img = Image.new("RGBA", (W, H), TEAL)
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+    top = STATUS_DP + 45          # status bar + the flash / switch bar
+    foot = 120 + NAV_DP           # footer
+    scene, code_boxes = camera_scene(k, 360, SCREEN_DP[1], cards)
+    img.alpha_composite(scene, (0, 0))
     d = ImageDraw.Draw(img)
-    cam_top = int(84 * k)
-    scene, (ccx, ccy) = camera_scene(k, 360, 756 - 84 - 22, content)
-    img.alpha_composite(scene, (0, cam_top))
-    # viewfinder: dark mask with a clear square, white corners, red laser (ZXing look)
-    vs = 252 * k
-    vx0, vy0 = ccx - vs / 2, cam_top + ccy - vs / 2
-    mask = layer((W, H))
-    md = ImageDraw.Draw(mask)
-    md.rectangle([0, cam_top, W, H - 22 * k], fill=(0, 0, 0, 120))
-    md.rectangle([vx0, vy0, vx0 + vs, vy0 + vs], fill=(0, 0, 0, 0))
-    hole = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(hole).rectangle([vx0, vy0, vx0 + vs, vy0 + vs], fill=0)
-    m2 = layer((W, H))
-    m2.paste((0, 0, 0, 120), mask=ImageChops.multiply(hole, Image.new("L", (W, H), 255)))
-    # restrict to camera area
-    clip = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(clip).rectangle([0, cam_top, W, H - 22 * k], fill=255)
-    a = ImageChops.multiply(m2.split()[3], clip)
-    m2.putalpha(a)
-    img.alpha_composite(m2)
-    d = ImageDraw.Draw(img)
-    arm, th = 26 * k, 4 * k
-    for (cx, cy, sx, sy) in [(vx0, vy0, 1, 1), (vx0 + vs, vy0, -1, 1), (vx0, vy0 + vs, 1, -1), (vx0 + vs, vy0 + vs, -1, -1)]:
-        d.rectangle(sorted_box(cx - sx * th * 0.5, cy - sy * th * 0.5, cx + sx * arm, cy + sy * (th * 0.5)), fill=WHITE)
-        d.rectangle(sorted_box(cx - sx * th * 0.5, cy - sy * th * 0.5, cx + sx * (th * 0.5), cy + sy * arm), fill=WHITE)
-    ly = vy0 + vs * 0.5
-    glow(img, lambda dr: dr.rectangle([vx0 + 8 * k, ly - 2 * k, vx0 + vs - 8 * k, ly + 2 * k], fill=(255, 40, 40, 255)), 5 * k, 2)
-    d = ImageDraw.Draw(img)
-    d.rectangle([vx0 + 8 * k, ly - 1.5 * k, vx0 + vs - 8 * k, ly + 1.5 * k], fill=(255, 70, 70, 255))
-    # chrome
-    d = ImageDraw.Draw(img)
-    status_bar(img, k, d)
-    app_bar(img, k, d, "SCANNING…")
-    nav_bar(img, k, d)
+    if boxes:
+        for (x0, y0, x1, y1) in code_boxes:
+            pad = 6 * k
+            d.rounded_rectangle([x0 - pad, y0 - pad, x1 + pad, y1 + pad], 10 * k, outline=BOX_YELLOW, width=max(2, int(2 * k)))
+    else:
+        # viewfinder over the visible camera area: dark mask, clear square, lime corners, red laser
+        vs = 252 * k
+        cx, cy = W / 2, (top + (SCREEN_DP[1] - foot)) / 2 * k
+        vx0, vy0 = cx - vs / 2, cy - vs / 2
+        hole = Image.new("L", (W, H), 255)
+        ImageDraw.Draw(hole).rectangle([vx0, vy0, vx0 + vs, vy0 + vs], fill=0)
+        m2 = layer((W, H))
+        m2.paste((0, 0, 0, 96), mask=hole)
+        img.alpha_composite(m2)
+        d = ImageDraw.Draw(img)
+        arm, th = 26 * k, 4 * k
+        for (x, y, sx, sy) in [(vx0, vy0, 1, 1), (vx0 + vs, vy0, -1, 1), (vx0, vy0 + vs, 1, -1), (vx0 + vs, vy0 + vs, -1, -1)]:
+            d.rectangle(sorted_box(x - sx * th * 0.5, y - sy * th * 0.5, x + sx * arm, y + sy * (th * 0.5)), fill=VF_BORDER)
+            d.rectangle(sorted_box(x - sx * th * 0.5, y - sy * th * 0.5, x + sx * (th * 0.5), y + sy * arm), fill=VF_BORDER)
+        ly = vy0 + vs * 0.5
+        glow(img, lambda dr: dr.rectangle([vx0 + 8 * k, ly - 2 * k, vx0 + vs - 8 * k, ly + 2 * k], fill=VF_LASER + (255,)), 5 * k, 2)
+        d = ImageDraw.Draw(img)
+        d.rectangle([vx0 + 8 * k, ly - 1.5 * k, vx0 + vs - 8 * k, ly + 1.5 * k], fill=(230, 40, 40, 255))
+    # bars drawn over the camera: black top bar (flash, switch) and footer (gallery, create)
+    d.rectangle([0, 0, W, top * k], fill=(0, 0, 0))
+    d.rectangle([0, (SCREEN_DP[1] - foot) * k, W, H], fill=(0, 0, 0))
+    status_bar(img, k, d, (0, 0, 0))
+    draw_icon_flash(d, 90 * k, (STATUS_DP + 22) * k, k)
+    draw_icon_switch(d, 270 * k, (STATUS_DP + 22) * k, k)
+    fy = (SCREEN_DP[1] - foot + 38) * k
+    for cx, draw, label in [(107, draw_icon_gallery, "Gallery"), (253, draw_icon_create, "Create QR")]:
+        draw(d, cx * k, fy, k)
+        d.text((cx * k, fy + 30 * k), label, font=font(12 * k), fill=WHITE, anchor="mm")
+    nav_bar(img, k, d, (0, 0, 0), (255, 255, 255))
     return img
 
 
-def button(d, k, cx, y, w, h, color, label, fsize=16):
-    d.rounded_rectangle([cx - w / 2, y, cx + w / 2, y + h], 8 * k, fill=color)
-    d.text((cx, y + h / 2), label, font=font(fsize * k, "reg"), fill=WHITE, anchor="mm")
+def result_card(img, k, y, preview_scene, preview_box, text, button_label, icon=None):
+    """The result fragment: card with preview crop, text box and the main action."""
+    cx0, cw = 16 * k, 328 * k
+    pv_h = 200 * k
+    ch = 200 * k + 16 * k + 5 * 25 * k + 16 * k + 12 * k + 40 * k + 16 * k
+    shadow(img, (cx0, y, cx0 + cw, y + ch), 16 * k, 6 * k, 55, (0, 3 * k))
+    card = layer(img.size)
+    cd = ImageDraw.Draw(card)
+    cd.rounded_rectangle([cx0, y, cx0 + cw, y + ch], 16 * k, fill=(255, 255, 255, 255))
+    img.alpha_composite(card)
+    # preview: centre-crop of the fake camera around the code, like TempPreviewFileUtils crops
+    bx0, by0, bx1, by1 = preview_box
+    bcx, bcy = (bx0 + bx1) / 2, (by0 + by1) / 2
+    crop_w = max(bx1 - bx0, 1) * 1.5
+    crop_h = crop_w * pv_h / cw
+    crop = preview_scene.crop((int(bcx - crop_w / 2), int(bcy - crop_h / 2), int(bcx + crop_w / 2), int(bcy + crop_h / 2)))
+    crop = crop.resize((int(cw), int(pv_h)), Image.LANCZOS)
+    pv = Image.new("RGBA", (int(cw), int(ch)), (0, 0, 0, 0))
+    pv.paste(crop, (0, 0))
+    mask = Image.new("L", pv.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, cw, ch], 16 * k, fill=255)
+    top_only = Image.new("L", pv.size, 0)
+    ImageDraw.Draw(top_only).rectangle([0, 0, cw, pv_h], fill=255)
+    pv.putalpha(ImageChops.multiply(ImageChops.multiply(mask, top_only), pv.split()[3]))
+    img.alpha_composite(pv, (int(cx0), int(y)))
+    d = ImageDraw.Draw(img)
+    # text box
+    ty0 = y + pv_h + 16 * k
+    th = 5 * 25 * k
+    d.rounded_rectangle([cx0 + 16 * k, ty0, cx0 + cw - 16 * k, ty0 + th], 8 * k, fill=TEXT_BG)
+    fnt = font(18 * k)
+    lines = text_wrap(d, text, fnt, cw - 32 * k - 16 * k)
+    for i, ln in enumerate(lines[:5]):
+        d.text((cx0 + 24 * k, ty0 + 8 * k + 13 * k + i * 25 * k), ln, font=fnt, fill=(0, 0, 0), anchor="lm")
+    pill_button(img, k, 180 * k, ty0 + th + 12 * k, button_label, icon)
 
 
-def screen_result(W, text, action):
+def screen_result(W, kind):
     k = W / 360
     H = int(SCREEN_DP[1] * k)
-    img = Image.new("RGBA", (W, H), TEAL)
+    img = Image.new("RGBA", (W, H), WHITE + (255,))
     d = ImageDraw.Draw(img)
-    # result card
-    cx0, cy0, cw = 8 * k, 92 * k, 344 * k
-    fnt = font(18 * k, "reg")
-    lines = text_wrap(d, text, fnt, cw - 24 * k)
-    lh = 25 * k
-    ch = max(5 * lh + 16 * k, len(lines) * lh + 28 * k)
-    shadow(img, (cx0, cy0, cx0 + cw, cy0 + ch), 4 * k, 3 * k, 40, (0, 0, 0))
+    scene, boxes = camera_scene(k, 360, SCREEN_DP[1], MULTI_CARDS)
+    status_bar(img, k, d, PRIMARY_DARK)
+    toolbar(img, k, d, "Result")
+    by = page_indicator(img, k, (STATUS_DP + BAR_DP + 16 + 12) * k, 0 if kind == "result_link" else 1, 3)
+    if kind == "result_link":
+        result_card(img, k, by + 12 * k, scene, boxes[0], "https://www.example.com/menu", "Open link")
+    else:
+        result_card(img, k, by + 12 * k, scene, boxes[1], "WIFI:S:CafeGuest;T:WPA;P:welcome2024;;", "Connect Wi-Fi", icon="wifi")
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([cx0, cy0, cx0 + cw, cy0 + ch], 4 * k, fill=TEAL_BOX)
-    ty = cy0 + ch / 2 - (len(lines) - 1) * lh / 2
-    for i, ln in enumerate(lines):
-        d.text((180 * k, ty + i * lh), ln, font=fnt, fill=WHITE, anchor="mm")
-    by = cy0 + ch + 16 * k
-    button(d, k, 180 * k, by, 226 * k, 52 * k, BLUE, action)
-    button(d, k, 180 * k, by + 52 * k + 16 * k, 226 * k, 52 * k, BTN_RED, "BACK")
-    status_bar(img, k, d)
-    app_bar(img, k, d, "RESULT")
-    nav_bar(img, k, d)
+    nav_bar(img, k, d, WHITE, (30, 30, 30))
     return img
 
 
 def screen_generator(W, text):
     k = W / 360
     H = int(SCREEN_DP[1] * k)
-    img = Image.new("RGBA", (W, H), TEAL)
+    img = Image.new("RGBA", (W, H), WHITE + (255,))
     d = ImageDraw.Draw(img)
-    # input box
-    x0, y0, bw, bh = 8 * k, 92 * k, 344 * k, 104 * k
-    d.rectangle([x0, y0, x0 + bw, y0 + bh], fill=TEAL_BOX)
-    d.text((180 * k, y0 + bh / 2 - 4 * k), text, font=font(17 * k), fill=WHITE, anchor="mm")
-    # cursor
-    tw = d.textlength(text, font=font(17 * k))
-    d.rectangle([180 * k + tw / 2 + 2 * k, y0 + bh / 2 - 14 * k, 180 * k + tw / 2 + 3.5 * k, y0 + bh / 2 + 6 * k], fill=WHITE)
-    # clear icon
-    ix, iy = x0 + bw - 26 * k, y0 + bh - 22 * k
-    for s in (1, -1):
-        d.line([ix - 6 * k, iy - 6 * k * s, ix + 6 * k, iy + 6 * k * s], fill=WHITE, width=max(2, int(2 * k)))
-    # generate button (right aligned)
-    gw, gh = 142 * k, 48 * k
-    gx = 352 * k - gw
-    gy = y0 + bh + 8 * k
-    d.rounded_rectangle([gx, gy, gx + gw, gy + gh], 8 * k, fill=BLUE)
-    d.text((gx + gw / 2, gy + gh / 2), "GENERATE", font=font(14 * k, "semi"), fill=WHITE, anchor="mm")
-    # QR code
-    qs = 252 * k
-    qx, qy = 180 * k - qs / 2, gy + gh + 24 * k
-    d.rectangle([qx, qy, qx + qs, qy + qs], fill=WHITE)
+    status_bar(img, k, d, PRIMARY_DARK)
+    toolbar(img, k, d, "QR Generator")
+    # card: input + generate + code + share
+    cx0, cw = 16 * k, 328 * k
+    y0 = (STATUS_DP + BAR_DP + 28) * k
+    ch = 12 + 104 + 12 + 40 + 8 + 288 + 8 + 40 + 12
+    shadow(img, (cx0, y0, cx0 + cw, y0 + ch * k), 16 * k, 6 * k, 55, (0, 3 * k))
+    card = layer(img.size)
+    ImageDraw.Draw(card).rounded_rectangle([cx0, y0, cx0 + cw, y0 + ch * k], 16 * k, fill=(255, 255, 255, 255))
+    img.alpha_composite(card)
+    d = ImageDraw.Draw(img)
+    ix0, iy0 = cx0 + 12 * k, y0 + 12 * k
+    d.rounded_rectangle([ix0, iy0, cx0 + cw - 12 * k, iy0 + 104 * k], 8 * k, fill=TEXT_BG)
+    d.text((180 * k, iy0 + 52 * k), text, font=font(17 * k), fill=(0, 0, 0), anchor="mm")
+    gy = iy0 + 104 * k + 12 * k
+    gw = 112 * k
+    gx1 = cx0 + cw - 20 * k
+    d.rounded_rectangle([gx1 - gw, gy, gx1, gy + 40 * k], 20 * k, fill=PRIMARY)
+    d.text((gx1 - gw / 2, gy + 20 * k), "GENERATE", font=font(14 * k, "semi"), fill=WHITE, anchor="mm")
+    qs = 288 * k
+    qx, qy = 180 * k - qs / 2, gy + 40 * k + 8 * k
     m = qr_matrix(text.strip(), qrcode.constants.ERROR_CORRECT_M)
-    pad = 12 * k
-    draw_qr(d, int(qx + pad), int(qy + pad), int(qs - 2 * pad), m, (0, 0, 0))
-    # share icon
-    sx, sy = 352 * k - 18 * k, qy + qs / 2
-    pts = [(sx + 6 * k, sy - 8 * k), (sx - 6 * k, sy), (sx + 6 * k, sy + 8 * k)]
-    d.line([pts[0], pts[1], pts[2]], fill=WHITE, width=max(2, int(1.8 * k)))
-    for p in pts:
-        d.ellipse([p[0] - 3.6 * k, p[1] - 3.6 * k, p[0] + 3.6 * k, p[1] + 3.6 * k], fill=WHITE)
-    status_bar(img, k, d)
-    app_bar(img, k, d, "QR GENERATOR", icon=True)
-    nav_bar(img, k, d)
+    draw_qr(d, int(qx + 14 * k), int(qy + 14 * k), int(qs - 28 * k), m, (0, 0, 0))
+    pill_button(img, k, 180 * k, qy + qs + 8 * k, "SHARE", icon="share", w=130 * k)
+    d = ImageDraw.Draw(img)
+    nav_bar(img, k, d, WHITE, (30, 30, 30))
     return img
 
 
 def render_screen(kind, W):
     if kind == "scan_qr":
-        return screen_scan(W, {"type": "qr", "data": "https://www.example.com/menu", "angle": 5})
-    if kind == "scan_barcode":
-        return screen_scan(W, {"type": "bar", "angle": -4})
-    if kind == "result_link":
-        return screen_result(W, "https://www.example.com/summer-menu?table=12", "OPEN LINK")
-    if kind == "result_text":
-        return screen_result(W, "9780201633610", "SEARCH")
+        return screen_scan(W, [SCAN_CARD])
+    if kind == "scan_multi":
+        return screen_scan(W, MULTI_CARDS, boxes=True)
+    if kind in ("result_link", "result_wifi"):
+        return screen_result(W, kind)
     if kind == "generator":
         return screen_generator(W, "https://www.example.com/hello")
     raise ValueError(kind)
@@ -409,7 +539,7 @@ def make_screenshot(headline, sub, kind, w=1080, h=1920, variant=0):
     for ln in headline:
         d.text((W / 2, y), ln, font=fh, fill=WHITE, anchor="mm")
         y += 104 * SS
-    d.text((W / 2, y + 10 * SS), sub, font=font(40 * SS, "reg"), fill=(255, 235, 232), anchor="mm")
+    d.text((W / 2, y + 10 * SS), sub, font=font(40 * SS, "reg"), fill=(255, 240, 245), anchor="mm")
     pw = 860 * SS
     phone = make_phone(kind, pw)
     px = (W - pw) // 2
@@ -445,7 +575,7 @@ def make_feature_graphic(w=1024, h=500):
     # feature pills
     px = 66 * u
     fp = font(23 * u, "semi")
-    for label in ["Scan", "Open links", "Generate", "Share"]:
+    for label in ["Scan", "Multi-scan", "Wi-Fi", "Create"]:
         tw = d.textlength(label, font=fp)
         pw_ = tw + 44 * u
         pl = layer(img.size)
@@ -455,13 +585,13 @@ def make_feature_graphic(w=1024, h=500):
         d = ImageDraw.Draw(img)
         d.text((px + pw_ / 2, 330 * u + 26 * u - 1 * u), label, font=fp, fill=WHITE, anchor="mm")
         px += pw_ + 14 * u
-    d.text((66 * u, 436 * u), "Fast  •  Simple  •  Free", font=font(26 * u, "reg"), fill=(255, 225, 220), anchor="lm")
+    d.text((66 * u, 436 * u), "Fast  •  Simple  •  Free", font=font(26 * u, "reg"), fill=(255, 235, 242), anchor="lm")
 
     # phones
     pw = 270 * u
-    back = make_phone("generator", pw)
+    back = make_phone("scan_multi", pw)
     back = back.rotate(-9, resample=Image.BICUBIC, expand=True)
-    front = make_phone("scan_qr", pw)
+    front = make_phone("result_link", pw)
     front = front.rotate(6, resample=Image.BICUBIC, expand=True)
     for ph, x, y in [(back, 810 * u, 52 * u), (front, 604 * u, 56 * u)]:
         s = layer(img.size)
@@ -484,10 +614,15 @@ def main():
 
     shots = [
         ("01_scan", ["Scan QR codes &", "barcodes in a flash"], "Just point your camera and go", "scan_qr"),
-        ("02_open_link", ["Open links in", "a single tap"], "Jump straight to any scanned website", "result_link"),
-        ("03_search", ["Search any code", "instantly"], "Look up barcodes and text in seconds", "result_text"),
-        ("04_generate", ["Create your own", "QR codes"], "Type anything, generate and share", "generator"),
+        ("02_multi_scan", ["Read several codes", "at once"], "Every code in view is found and boxed", "scan_multi"),
+        ("03_open_link", ["Open links in", "a single tap"], "One result page for each code", "result_link"),
+        ("04_wifi", ["Connect to Wi-Fi", "by scanning"], "Scan the network code and join", "result_wifi"),
+        ("05_generate", ["Create your own", "QR codes"], "Type anything, generate and share", "generator"),
     ]
+    old = os.path.join(OUT, "screenshots", "phone")
+    for f in os.listdir(old):
+        if f.endswith(".png"):
+            os.remove(os.path.join(old, f))
     for name, head, sub, kind in shots:
         make_screenshot(head, sub, kind).save(os.path.join(OUT, "screenshots", "phone", f"{name}.png"), optimize=True)
         print(name, "ok")

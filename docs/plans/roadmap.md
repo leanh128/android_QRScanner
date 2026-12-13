@@ -40,7 +40,7 @@ Each step ends with: tests green, docs updated, a small commit (`fix:`/`feat:`/`
 
 ### R4. Release (only when the user asks; skill `build-release`)
 - [ ] Definition of done below is true.
-- [ ] Update store listing text/screenshots for multi-scan and Wi-Fi (`store/source/generate_store_assets.py` draws mock screens; look at the PNGs).
+- [x] Store images redrawn for multi-scan, Wi-Fi, page indicator, Share and the new icon (`store/source/generate_store_assets.py`). Still open: the listing text (title, descriptions, translations) in Play Console.
 - [ ] Review Data safety form and privacy text for the new permissions and the sensor (B2, `docs/requirements/platforms.md`); decide on B14 (consent).
 - [ ] Bump `versionCode` (12) and `versionName`, release commit `build: release vX.Y b12`, signed bundle by the user. No push/upload without the user's OK.
 
