@@ -8,14 +8,16 @@ import com.vn.qrscanner.utils.QrCodeUtils
 
 /**
  * A code as read from the camera or a picture, before cleaning: its [text], [format], a [preview]
- * crop, and where it was in the frame ([location], a bounding box in the upright camera frame;
- * null for pictures).
+ * crop, and where it was in the frame ([location], a bounding box in the upright camera frame of
+ * [frameWidth] x [frameHeight]; null and 0 for pictures).
  */
 data class ScannedItem(
     val text: String?,
     val preview: Bitmap? = null,
     val format: BarcodeFormat? = null,
-    val location: Rect? = null
+    val location: Rect? = null,
+    val frameWidth: Int = 0,
+    val frameHeight: Int = 0
 ) {
     /** Pixel area of the preview; bigger means the code was seen closer/clearer. 0 if none. */
     val quality: Int get() = preview?.let { it.width * it.height } ?: 0

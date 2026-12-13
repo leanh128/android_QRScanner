@@ -1,7 +1,7 @@
 # Roadmap: finishing the multiple-scan feature
 
 Goal: release the scanner that reads several codes at once, waits for a steady and sharp view, and can join a scanned Wi-Fi network, on top of v3.1 (versionCode 11).
-Status: **code merged and building, unit tests green (58), lint 0 errors, R1 code fixes done except B2 (needs the user's OK); not verified on any device, not tuned, not releasable yet.**
+Status: **code merged and building, unit tests green (72), lint 0 errors, R1 code fixes done except B2 (needs the user's OK); not verified on any device, not tuned, not releasable yet.**
 Findings behind the steps are in `docs/plans/backlog.md` (B-ids). Update this file after every step (rule 9): tick the box, add what you learned, never leave stale status.
 
 ## What is in place
@@ -25,6 +25,7 @@ Each step ends with: tests green, docs updated, a small commit (`fix:`/`feat:`/`
 
 ### R2. Verify and tune on devices (needs a phone; the user decides what is installed where)
 - [ ] Test matrix (record device, Android version, result in `docs/features/scanning/solution.md`): at least one API 28-29, one API 30-32, one API 33+; a low-end and a recent phone; back and front camera.
+- [ ] Check the freeze + box animation: boxes sit on the codes (back and front camera, several codes, zoomed), no flash between the frozen picture and the result screen, `RESULT_HOLD_MS` (350) feels right.
 - [ ] Scanner checklist from skill `testing` (single QR, several QRs, barcode, shaky/steady, blur, gallery with/without code, leave and return, deny permission, picker cancel).
 - [ ] Wi-Fi checklist: WPA2, open, hidden, WEP (unsupported message on 29+), wrong password, Wi-Fi off, permission denied (API 28-29), cancel the save dialog (API 30+).
 - [ ] Tune `MIN_SHARPNESS`, motion thresholds and intervals (procedure: skill `testing` > Tuning). Write measured values in the constants' KDoc (B7).

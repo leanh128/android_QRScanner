@@ -13,6 +13,9 @@ SensorManager accelerometer (SENSOR_DELAY_GAME) -> ScanActivity -> ScanViewModel
 ```
 Gallery: `galleryLauncher` (`GetContent("image/*")`) -> `decodeFromUri` (IO, `Uri.decodeBitmap` scaled to 1280) -> `ScanViewModel.decodeBitmap` (`onPictureSelected`: pauses scanning, `BarcodeDecoder.decodeBitmapAll`, `ScanCleaner.clean`) -> `Success(items)` or `GalleryError`.
 
+## Result freeze and boxes
+`ScannedItem.location` (bounding box in the upright frame) and `frameWidth/frameHeight` come from `decodeRaw`; gallery items have none. On `Success`, `ScanActivity.handleScanResult`: resets the result, takes `PreviewView.bitmap` (what is on screen), maps boxes with `CodeBoxMapper` (uses `PreviewTransform`: the FILL_CENTER scale/crop maths shared with `CameraView.getFramingRectInPreview`, x flipped for the front camera), saves previews, unbinds the camera, then `CodeBoxesOverlayView.show(snapshot, boxes)` draws the snapshot and animates the boxes (`BOX_ANIMATION_MS` 200, start at `START_SCALE` 1.6x, decelerate, fade in; 2 dp yellow outline, no fill). A coroutine waits `BOX_ANIMATION_MS + RESULT_HOLD_MS` (350, not tuned) and opens `ScanResultActivity`; `onPause` cancels it. The overlay clears when `PreviewView.previewStreamState` is `STREAMING` again. No snapshot or no boxes: results open at once.
+
 ## Phases (`ScanViewModel`)
 `WAITING_FOR_STABLE` -> `SCANNING` -> `COLLECTING` -> `PROCESSING` -> result (then `isScanningPaused` until the activity resumes).
 - Waiting: `MotionStabilityDetector.isStable(now)` (or no sensor).

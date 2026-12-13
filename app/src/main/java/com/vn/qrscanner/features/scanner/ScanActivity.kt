@@ -24,6 +24,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,6 +38,8 @@ import com.vn.qrscanner.extensions.hasPermission
 import com.vn.qrscanner.features.generator.QRGeneratorActivity
 import com.vn.qrscanner.utils.TempPreviewFileUtils
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -54,6 +57,9 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
     private var camera: Camera? = null
     private var cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
     private var isFlashOn = false
+
+    /** Waits for the box animation to be seen, then opens the results; cancelled when the screen is left. */
+    private var openResultsJob: Job? = null
 
     private val sensorManager by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager }
     private val accelerometer by lazy { sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) }
@@ -181,19 +187,39 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
         }
     }
 
+    /**
+     * Freezes the screen on the last preview, saves the previews, releases the camera, and draws
+     * a box on every code that has a location. The results open after [RESULT_HOLD_MS] so the
+     * boxes can be seen; with no boxes to show (or no snapshot) they open at once.
+     */
     private fun handleScanResult(state: ScanResultState.Success) {
+        viewModel.resetResult()
+        val camera = viewBinding.scannerCamera
+        // Taken first: it is what the user sees now, and the camera is released below.
+        val snapshot = camera.getPreviewView().bitmap
+        val boxes = CodeBoxMapper.boxes(
+            state.items, camera.width, camera.height,
+            mirrored = cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA
+        )
+
         // One fresh cache for the whole batch; each preview is saved without touching the others.
         TempPreviewFileUtils.clearCache(this)
         val items = state.items.map { scanned ->
             val previewPath = scanned.preview?.let { TempPreviewFileUtils.saveBitmapToCache(this, it) }
             ScanResultItem(scanned.text.orEmpty(), previewPath)
         }
-
         cameraProvider?.unbindAll()
-        viewModel.resetResult()
-        ScanResultActivity.showResultActivity(this@ScanActivity, items)
-    }
 
+        if (snapshot == null || boxes.isEmpty()) {
+            ScanResultActivity.showResultActivity(this, items)
+            return
+        }
+        viewBinding.codeOverlay.show(snapshot, boxes)
+        openResultsJob = lifecycleScope.launch {
+            delay(CodeBoxesOverlayView.BOX_ANIMATION_MS + RESULT_HOLD_MS)
+            ScanResultActivity.showResultActivity(this@ScanActivity, items)
+        }
+    }
 
     override fun onPreviewFrame(frame: CameraFrame) {
         val framingRect = viewBinding.scannerCamera.getFramingRectInPreview(frame.width, frame.height)
@@ -227,6 +253,11 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
         viewBinding.btnGallery.setOnClickListener {
             viewModel.pauseScanning()
             galleryLauncher.launch("image/*")
+        }
+
+        // The still picture over the camera goes away once the live preview is back.
+        viewBinding.scannerCamera.getPreviewView().previewStreamState.observe(this) { streamState ->
+            if (streamState == PreviewView.StreamState.STREAMING) viewBinding.codeOverlay.clear()
         }
 
         setupCameraGestures()
@@ -305,6 +336,8 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
     override fun onPause() {
         super.onPause()
         sensorManager.unregisterListener(accelerometerListener)
+        // Left before the results opened: they are dropped, scanning starts fresh on return.
+        openResultsJob?.cancel()
         // Leaving the screen mid-scan drops the attempt; onResume starts a fresh one.
         viewModel.pauseScanning()
     }
@@ -316,5 +349,11 @@ class ScanActivity : AppCompatActivity(), CameraView.CameraPreviewListener {
 
     companion object {
         private const val TAG = "ScanActivity"
+
+        /**
+         * How long the boxes stay on the frozen picture after their animation, so the user sees
+         * what was read before the result screen replaces it. Not tuned on devices.
+         */
+        private const val RESULT_HOLD_MS = 350L
     }
 }

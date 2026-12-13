@@ -14,7 +14,7 @@ Store and platform rules (permissions, ads, target API): `docs/requirements/plat
 
 ## Commands (run from this folder; PowerShell: `.\gradlew.bat`, bash: `./gradlew`)
 ```
-gradlew testDebugUnitTest                        # all unit tests (app + barcodescanner), 61 today. Before every commit
+gradlew testDebugUnitTest                        # all unit tests (app + barcodescanner), 72 today. Before every commit
 gradlew :app:testDebugUnitTest --tests "*ScanCleanerTest"   # one test class
 gradlew :app:assembleDebug                       # debug APK -> app/build/outputs/apk/debug (uses Google test ad units)
 gradlew :app:installDebug                        # install on the connected device/emulator
@@ -39,7 +39,7 @@ The camera does not exist in unit tests or most emulators: scanning is checked o
    Rules with no Android types (`ScanCleaner`, `BarcodeValidator`, `MotionStabilityDetector`, `QrCodeUtils.detect`) stay plain Kotlin and are unit-tested.
    Platform calls a ViewModel needs go behind a small interface (`WifiGateway`) so tests can fake them. `:barcodescanner` never depends on `:app`.
 2. **One job per class.** Name it after the job (no `Manager`/`Helper`). New code: <= 250 lines per file, functions <= 40 lines, nesting <= 3.
-   `ScanViewModel` (373), `BarcodeDecoder` (363), `WifiUtil` (343), `ScanActivity` (321), `ViewFinderView` (316), `CameraView` (~230) are over or near that: do not grow them, extract instead.
+   `ScanViewModel` (373), `BarcodeDecoder` (363), `WifiUtil` (343), `ScanActivity` (359), `ViewFinderView` (316), `CameraView` (~230) are over or near that: do not grow them, extract instead.
 3. **Tuning numbers are named constants with units** in the class's `companion object` (`DECODE_INTERVAL_MS`, `MIN_SHARPNESS`, `STILL_THRESHOLD`) and have a KDoc saying why.
    Never inline them. Change the constant and its test together. Values not yet tuned on devices say so in their KDoc.
 4. **Threading.** Camera frames arrive on `CameraView`'s analysis executor, accelerometer samples on the sensor thread, pause/resume on the main thread, decodes on `Dispatchers.Default`.

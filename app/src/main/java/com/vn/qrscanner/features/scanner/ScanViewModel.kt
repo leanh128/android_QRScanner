@@ -298,7 +298,14 @@ class ScanViewModel : ViewModel() {
             } else {
                 null
             }
-            ScannedItem(result.text, preview, result.barcodeFormat, ScannerBitmapUtils.resultBounds(result))
+            ScannedItem(
+                result.text,
+                preview,
+                result.barcodeFormat,
+                ScannerBitmapUtils.resultBounds(result),
+                frame.width,
+                frame.height
+            )
         }
     }
 

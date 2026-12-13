@@ -14,7 +14,8 @@ What the camera scan and the gallery scan must do now. Status of each point (don
 9. Supported formats: QR, Aztec, Data Matrix, PDF 417, MaxiCode, Code 39/93/128, Codabar, ITF, EAN-8/13, UPC-A/E, RSS-14/Expanded.
 10. Pinch zooms; tap focuses; flash toggles (disabled when the camera has none); the camera can be switched between back and front.
 11. The screen stays on while the scanner is open. Leaving the screen drops the attempt; coming back starts fresh.
-12. After a result, the camera is released while the result screen is shown, and scanning starts again when the user returns.
+12. When codes are read, the screen freezes on the last preview, the camera is released, and a thin yellow outline box (no fill) animates (about 0.2 s, from larger to the code's size) onto every code read, drawn at the code's position on screen (mirrored for the front camera). The result screen opens about 0.35 s later. Moving away from the screen in that moment drops the result. Pictures from the gallery have no boxes: their results open at once.
+13. After a result, the camera is released while the result screen is shown, and scanning starts again when the user returns.
 
 ## Gallery scan
 1. The user picks a picture; every code in it is read (no viewfinder filter), cleaned like camera codes, and shown as a result.

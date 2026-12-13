@@ -2,7 +2,6 @@ package me.dm7.barcodescanner.core
 
 import android.content.Context
 import android.graphics.Rect
-import android.graphics.RectF
 import android.util.AttributeSet
 import android.util.Size
 import android.widget.FrameLayout
@@ -192,33 +191,21 @@ open class CameraView @JvmOverloads constructor(
 
     fun getFramingRectInPreview(previewWidth: Int, previewHeight: Int): Rect? {
         val framingRect = mViewFinderView?.framingRect ?: return null
-        val viewWidth = width
-        val viewHeight = height
-
-        if (viewWidth <= 0 || viewHeight <= 0 || previewWidth <= 0 || previewHeight <= 0) return null
-
-        val rect = RectF(
-            framingRect.left.toFloat(),
-            framingRect.top.toFloat(),
-            framingRect.right.toFloat(),
-            framingRect.bottom.toFloat()
+        val transform = PreviewTransform.orNull(previewWidth, previewHeight, width, height) ?: return null
+        return Rect(
+            transform.toFrameX(framingRect.left.toFloat()).toInt(),
+            transform.toFrameY(framingRect.top.toFloat()).toInt(),
+            transform.toFrameX(framingRect.right.toFloat()).toInt(),
+            transform.toFrameY(framingRect.bottom.toFloat()).toInt()
         )
-
-        // The preview fills the view and is centred, so one side of it is cropped: the frame is
-        // scaled by one factor (not by view size / frame size on each axis) and the cropped part
-        // is not on screen.
-        val scale = maxOf(viewWidth / previewWidth.toFloat(), viewHeight / previewHeight.toFloat())
-        val offsetX = (previewWidth * scale - viewWidth) / 2f
-        val offsetY = (previewHeight * scale - viewHeight) / 2f
-
-        val mappedRect = Rect()
-        mappedRect.left = ((rect.left + offsetX) / scale).toInt()
-        mappedRect.top = ((rect.top + offsetY) / scale).toInt()
-        mappedRect.right = ((rect.right + offsetX) / scale).toInt()
-        mappedRect.bottom = ((rect.bottom + offsetY) / scale).toInt()
-
-        return mappedRect
     }
+
+    /**
+     * How an upright frame of [frameWidth] x [frameHeight] is laid out on this view, for drawing
+     * on top of the preview; [mirrored] for the front camera. Null before the view has a size.
+     */
+    fun previewTransform(frameWidth: Int, frameHeight: Int, mirrored: Boolean): PreviewTransform? =
+        PreviewTransform.orNull(frameWidth, frameHeight, width, height, mirrored)
 
     companion object {
         private const val TAG = "CameraView"
