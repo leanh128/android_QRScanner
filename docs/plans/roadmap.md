@@ -46,7 +46,7 @@ Each step ends with: tests green, docs updated, a small commit (`fix:`/`feat:`/`
 ## Definition of done (all must be true)
 1. `gradlew testDebugUnitTest` green; `gradlew :app:lintDebug` has 0 errors; no new warnings from the change.
 2. R1 complete; R2 matrix filled with real results; thresholds' KDoc updated with measured values.
-3. No hard-coded user text; five languages complete.
+3. No hard-coded user text; all supported languages complete.
 4. Permissions in the manifest match `docs/requirements/platforms.md` and the Data safety form.
 5. Feature docs, ADRs, `modules.md`, this roadmap and the backlog describe the shipped state.
 

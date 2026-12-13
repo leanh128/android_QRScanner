@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon background: red-pink to blue. Keep in sync with BG_STOPS in store/source/generate_app_icon.py -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="315"
+        android:centerColor="#C42882"
+        android:endColor="#2E3CC8"
+        android:startColor="#FF4D6D"
+        android:type="linear" />
+</shape>

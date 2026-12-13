@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ماسح QR</string>
+    <string name="result_page_label">%1$d من %2$d</string>
+    <string name="title_result">النتيجة</string>
+    <string name="button_open_link">فتح الرابط</string>
+    <string name="button_connect_wifi">الاتصال بشبكة Wi-Fi</string>
+    <string name="generate">إنشاء</string>
+    <string name="title_qr_generator">مولّد QR</string>
+    <string name="toast_empty_content">لا يوجد ما يمكن إنشاؤه</string>
+    <string name="hint_qr_code_generate_hint">اكتب المحتوى هنا…</string>
+    <string name="toast_wifi_connected">تم الاتصال بـ %1$s</string>
+    <string name="toast_wifi_connect_failed">تعذّر الاتصال بـ %1$s. تحقق من كلمة المرور والإشارة.</string>
+    <string name="toast_wifi_invalid_qr">يبدو أن رمز QR لشبكة Wi-Fi هذا غير صالح</string>
+    <string name="toast_wifi_unsupported_security">نوع أمان Wi-Fi هذا غير مدعوم</string>
+    <string name="toast_wifi_saved">تم حفظ %1$s. سيتصل هاتفك قريبًا.</string>
+    <string name="button_connecting">جارٍ الاتصال…</string>
+    <string name="toast_wifi_permission_denied">تم رفض الإذن. لم يتم منح الإذن اللازم للاتصال بشبكة Wi-Fi.</string>
+    <string name="button_turn_on_wifi">شغّل Wi-Fi للاتصال</string>
+    <string name="toast_camera_permission_required">إذن الكاميرا مطلوب</string>
+    <string name="toast_no_code_in_image">لم يتم العثور على رمز QR في الصورة</string>
+    <string name="toast_image_load_failed">فشل تحميل الصورة</string>
+    <string name="toast_io_error">حدث خطأ ما. يرجى المحاولة مرة أخرى.</string>
+    <string name="button_share">مشاركة</string>
+    <string name="title_share_qr">مشاركة رمز QR</string>
+    <string name="button_gallery">المعرض</string>
+    <string name="button_create_qr">إنشاء QR</string>
+</resources>

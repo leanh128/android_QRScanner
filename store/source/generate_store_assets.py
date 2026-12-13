@@ -1,7 +1,7 @@
 """
 Generates the Google Play store assets for QR Scanner into ../ (the "store" folder).
 
-    store/icon/store_icon_512.png            512x512  Play Store hi-res icon (red background)
+    store/icon/store_icon_512.png            512x512  Play Store hi-res icon (drawn by generate_app_icon.py)
     store/feature_graphic/feature_graphic_1024x500.png
     store/screenshots/phone/0N_*.png         1080x1920 phone screenshots
 
@@ -14,6 +14,8 @@ import random
 
 import qrcode
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+import generate_app_icon
 
 OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 FONT_REG = "C:/Windows/Fonts/segoeui.ttf"
@@ -160,74 +162,8 @@ def finder(d, x, y, s, color, bg):
 
 
 def make_icon(size=512):
-    S = size * SS
-    u = S / 512
-    img = gradient((S, S), (244, 67, 54), RED_DARK)
-    # soft light bloom top-left, depth bottom-right
-    bloom = layer((S, S))
-    bd = ImageDraw.Draw(bloom)
-    bd.ellipse([-S * 0.3, -S * 0.3, S * 0.75, S * 0.75], fill=(255, 255, 255, 34))
-    img.alpha_composite(bloom.filter(ImageFilter.GaussianBlur(40 * u)))
-
-    # viewfinder brackets
-    box = (92 * u, 92 * u, 420 * u, 420 * u)
-    arm, th = 92 * u, 30 * u
-    bl = layer((S, S))
-    d = ImageDraw.Draw(bl)
-    x0, y0, x1, y1 = box
-    for (cx, cy, sx, sy) in [(x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)]:
-        # horizontal and vertical arm with rounded ends
-        d.rounded_rectangle(sorted_box(cx, cy, cx + sx * arm, cy + sy * th), th / 2, fill=WHITE)
-        d.rounded_rectangle(sorted_box(cx, cy, cx + sx * th, cy + sy * arm), th / 2, fill=WHITE)
-    # drop shadow for the brackets
-    sh = layer((S, S))
-    sh.paste((120, 0, 0, 90), mask=bl.split()[3])
-    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10 * u)), (0, int(6 * u)))
-    img.alpha_composite(bl)
-
-    # QR glyph: 3 finders + data modules
-    g = layer((S, S))
-    gd = ImageDraw.Draw(g)
-    gx, gy, gs = 158 * u, 158 * u, 196 * u
-    f = 78 * u
-    bgc = (0, 0, 0, 0)
-    for (fx, fy) in [(gx, gy), (gx + gs - f, gy), (gx, gy + gs - f)]:
-        # draw finder with transparent hole by compositing manually
-        gd.rounded_rectangle([fx, fy, fx + f, fy + f], f * 0.22, fill=WHITE)
-        m = f / 7
-        gd.rounded_rectangle([fx + m, fy + m, fx + f - m, fy + f - m], f * 0.12, fill=(0, 0, 0, 0))
-        gd.rounded_rectangle([fx + 2 * m, fy + 2 * m, fx + f - 2 * m, fy + f - 2 * m], f * 0.08, fill=WHITE)
-    # clear the holes properly (rounded_rectangle fill alpha 0 doesn't erase on RGBA draw): rebuild
-    g = layer((S, S))
-    gd = ImageDraw.Draw(g)
-    for (fx, fy) in [(gx, gy), (gx + gs - f, gy), (gx, gy + gs - f)]:
-        outer = Image.new("L", (S, S), 0)
-        od = ImageDraw.Draw(outer)
-        od.rounded_rectangle([fx, fy, fx + f, fy + f], f * 0.22, fill=255)
-        m = f / 7
-        od.rounded_rectangle([fx + m, fy + m, fx + f - m, fy + f - m], f * 0.12, fill=0)
-        od.rounded_rectangle([fx + 2 * m, fy + 2 * m, fx + f - 2 * m, fy + f - 2 * m], f * 0.08, fill=255)
-        g.paste(WHITE + (255,), mask=outer)
-    # data modules (bottom-right quadrant)
-    mod = 24 * u
-    pattern = [(0, 0), (1, 0), (2, 1), (0, 2), (2, 2), (1, 1)]
-    ox, oy = gx + gs - 3 * mod - 2 * u, gy + gs - 3 * mod - 2 * u
-    for (cx, cy) in pattern:
-        gd.rounded_rectangle([ox + cx * mod + 1.5 * u, oy + cy * mod + 1.5 * u,
-                              ox + (cx + 1) * mod - 1.5 * u, oy + (cy + 1) * mod - 1.5 * u], 5 * u, fill=WHITE)
-    sh2 = layer((S, S))
-    sh2.paste((110, 0, 0, 80), mask=g.split()[3])
-    img.alpha_composite(sh2.filter(ImageFilter.GaussianBlur(8 * u)), (0, int(5 * u)))
-    img.alpha_composite(g)
-
-    # scan line with glow
-    ly = 256 * u
-    glow(img, lambda dr: dr.rounded_rectangle([60 * u, ly - 12 * u, 452 * u, ly + 12 * u], 12 * u,
-                                              fill=(255, 235, 59, 255)), 14 * u, passes=2)
-    ld = ImageDraw.Draw(img)
-    ld.rounded_rectangle([60 * u, ly - 7 * u, 452 * u, ly + 7 * u], 7 * u, fill=(255, 241, 118, 255))
-    ld.rounded_rectangle([60 * u, ly - 3 * u, 452 * u, ly + 3 * u], 3 * u, fill=(255, 253, 231, 255))
-    return img.resize((size, size), Image.LANCZOS).convert("RGB")
+    """The app icon (red-pink -> blue gradient); drawn by generate_app_icon.py."""
+    return generate_app_icon.full_icon(size, 1.0).convert("RGB")
 
 
 def sorted_box(x0, y0, x1, y1):

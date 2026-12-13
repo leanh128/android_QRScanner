@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pemindai QR</string>
+    <string name="result_page_label">%1$d dari %2$d</string>
+    <string name="title_result">Hasil</string>
+    <string name="button_open_link">Buka tautan</string>
+    <string name="button_connect_wifi">Hubungkan Wi-Fi</string>
+    <string name="generate">Buat</string>
+    <string name="title_qr_generator">Pembuat QR</string>
+    <string name="toast_empty_content">Tidak ada yang dibuat</string>
+    <string name="hint_qr_code_generate_hint">Isi konten Anda di sini…</string>
+    <string name="toast_wifi_connected">Terhubung ke %1$s</string>
+    <string name="toast_wifi_connect_failed">Tidak dapat terhubung ke %1$s. Periksa kata sandi dan sinyal.</string>
+    <string name="toast_wifi_invalid_qr">Kode QR Wi-Fi ini tampak tidak valid</string>
+    <string name="toast_wifi_unsupported_security">Jenis keamanan Wi-Fi ini tidak didukung</string>
+    <string name="toast_wifi_saved">%1$s tersimpan. Ponsel Anda akan segera terhubung.</string>
+    <string name="button_connecting">Menghubungkan…</string>
+    <string name="toast_wifi_permission_denied">Izin ditolak. Izin yang diperlukan untuk terhubung ke Wi-Fi tidak diberikan.</string>
+    <string name="button_turn_on_wifi">Aktifkan Wi-Fi untuk terhubung</string>
+    <string name="toast_camera_permission_required">Izin kamera diperlukan</string>
+    <string name="toast_no_code_in_image">Kode QR tidak ditemukan di gambar</string>
+    <string name="toast_image_load_failed">Gagal memuat gambar</string>
+    <string name="toast_io_error">Terjadi kesalahan. Silakan coba lagi.</string>
+    <string name="button_share">Bagikan</string>
+    <string name="title_share_qr">Bagikan kode QR</string>
+    <string name="button_gallery">Galeri</string>
+    <string name="button_create_qr">Buat QR</string>
+</resources>

@@ -8,7 +8,7 @@ description: Work on QR Scanner's result screens - ScanResultActivity pager, per
 Feature docs (read first, update after: skill `feature-docs`): `docs/features/results/`, `docs/features/generator/`. Wi-Fi decision record: `docs/architecture/decisions/0002-wifi-connect-by-api-level.md`.
 
 ## Shape
-- `ScanResultActivity`: toolbar, banner ad, `ViewPager2` with one fragment per scanned code, "n / total" indicator when > 1 code.
+- `ScanResultActivity`: toolbar, banner ad, `ViewPager2` with one fragment per scanned code, `PageIndicatorView` ("n of total" pill + segmented bar) when > 1 code.
   Data in: `ScanResultsViewModel.ARG_RESULTS` (ArrayList of Parcelable `ScanResultItem(result, previewPath)`), read via `SavedStateHandle`.
   `ScanResultsViewModel` computes each page's `QrCodeType` with `QrCodeUtils.detect` and remembers the current index.
 - One fragment per `QrCodeType`: `WifiResultFragment`, `UrlResultFragment`, `TextResultFragment`; each self-contained (own layout, binding, event collection).
@@ -23,7 +23,7 @@ Feature docs (read first, update after: skill `feature-docs`): `docs/features/re
 2. New Wi-Fi behaviour goes through `WifiGateway` so `WifiResultViewModelTest` can fake it; test each API branch (28, 29, 30+) it touches. Do not poll or watch Wi-Fi state after starting a connection.
 3. URLs open through `QrCodeUtils.openUrl`, text goes to `QrCodeUtils.searchWeb`; never open a scanned link automatically: the user taps.
 4. Previews are file paths in the cache dir; `ScanResultActivity` clears all other files in that dir (`TempPreviewFileUtils.clearCache(this, keep)`). Do not put Bitmaps in intents or `SavedStateHandle`.
-5. Every text is a string resource (five languages). Toast text comes from `getString(...)` in the view.
+5. Every text is a string resource (all supported languages). Toast text comes from `getString(...)` in the view.
 6. Wi-Fi passwords are secrets: never log them, never put them in toasts or analytics.
 7. Result and generator layouts keep the banner `AdView` at the bottom; do not cover it or put tappable content within 12 dp of it (skill `ads`).
 8. A new `QrCodeType` is an exhaustive `when` in `ResultPagerAdapter.createFragment`: the compiler shows what to add (skill `architecture`).

@@ -31,7 +31,7 @@ Flow and module map: `docs/architecture/overview.md`; decisions: `docs/architect
 1. Add a case to `QrCodeType` and detect it in `QrCodeUtils.detect` (+ `QrCodeUtilsTest`). Make sure `ScanCleaner.isValid` does not reject good payloads of it.
 2. Add `<Type>ResultFragment` + `fragment_<type>_result.xml` in `features/scanner/result/`, and a ViewModel if it has decisions beyond "open"/"search" (follow `WifiResultViewModel` + gateway).
 3. Map it in `ResultPagerAdapter.createFragment` (the `when` over `QrCodeType` is exhaustive: the compiler tells you).
-4. Strings in all five languages (skill `localization`), manifest `<queries>`/permissions only if really needed (rule 10 in CLAUDE.md).
+4. Strings in all supported languages (skill `localization`), manifest `<queries>`/permissions only if really needed (rule 10 in CLAUDE.md).
 5. Update `docs/features/results/`, `docs/architecture/modules.md`.
 
 ## Add a screen

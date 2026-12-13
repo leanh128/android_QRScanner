@@ -2,7 +2,7 @@
 
 What the user sees and can do after a scan (`ScanResultActivity`).
 
-1. One page per scanned code, swipeable. With more than one code a "n / total" indicator is shown on top. One code: no indicator. Up to 20 pages.
+1. One page per scanned code, swipeable. With more than one code a page indicator is shown on top: an "n of total" pill and a segmented bar (current segment solid and wider, seen ones tinted, upcoming faint; theme colours, readable in dark mode). One code: no indicator. Up to 20 pages.
 2. Each page shows the code's text, its preview crop (when there is one) and one main action, chosen by the code type:
    - **Link** (`Patterns.WEB_URL` match, with or without `http(s)://`): button "Open link" opens it in the browser. Tapping the result text does the same.
    - **Wi-Fi** (`WIFI:S:...;T:...;P:...;H:...;;`): button connects. If Wi-Fi is off, the button reads "Turn on Wi-Fi to connect" and opens the Wi-Fi panel/settings. While connecting the button shows "Connecting…".

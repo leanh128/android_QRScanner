@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Hosts the toolbar, the ad, and a pager with one result fragment per scanned code, chosen by
- * the code's type. A "n / total" indicator sits on top when there is more than one result.
+ * the code's type. A page indicator ("Code n of total" + segmented bar) sits on top when there is more than one result.
  */
 class ScanResultActivity : AppCompatActivity() {
 
@@ -53,12 +53,11 @@ class ScanResultActivity : AppCompatActivity() {
         })
 
         val total = viewModel.pages.size
-        binding.tvPageIndicator.visibility = if (total > 1) View.VISIBLE else View.GONE
+        binding.pageIndicator.visibility = if (total > 1) View.VISIBLE else View.GONE
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.currentIndex.collect { index ->
-                    binding.tvPageIndicator.text =
-                        getString(R.string.result_page_indicator, index + 1, total)
+                    binding.pageIndicator.setPage(index, total)
                     if (binding.pager.currentItem != index) {
                         binding.pager.setCurrentItem(index, false)
                     }

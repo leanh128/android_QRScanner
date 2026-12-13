@@ -11,6 +11,7 @@ One line per class. Update this file when a class is added, moved, renamed or re
 | `ScanCleaner` | Pure: drops invalid codes, removes duplicates. Same file: `ScannedItem` (raw code + preview + format + location) and `ScanCollector` (thread-safe gathering, best preview per text, max 20). |
 | `BarcodeValidator` | Pure: length/charset/check-digit rules for 1D barcode formats. |
 | `ScanResultActivity` | Pager host for results + banner ad. |
+| `PageIndicatorView` | "n of total" pill + segmented bar above the result pager. Draws only. |
 | `ScanResultItem` | Parcelable result (`result`, `previewPath`). |
 | `ScanLog` | Debug-only logging (`QrScan`, `QrScanFrame`). |
 

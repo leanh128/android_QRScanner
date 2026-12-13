@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QR-сканер</string>
+    <string name="result_page_label">%1$d из %2$d</string>
+    <string name="title_result">Результат</string>
+    <string name="button_open_link">Открыть ссылку</string>
+    <string name="button_connect_wifi">Подключиться к Wi-Fi</string>
+    <string name="generate">Создать</string>
+    <string name="title_qr_generator">Генератор QR</string>
+    <string name="toast_empty_content">Нечего создавать</string>
+    <string name="hint_qr_code_generate_hint">Введите содержимое здесь…</string>
+    <string name="toast_wifi_connected">Подключено к %1$s</string>
+    <string name="toast_wifi_connect_failed">Не удалось подключиться к %1$s. Проверьте пароль и сигнал.</string>
+    <string name="toast_wifi_invalid_qr">Этот QR-код Wi-Fi недействителен</string>
+    <string name="toast_wifi_unsupported_security">Этот тип защиты Wi-Fi не поддерживается</string>
+    <string name="toast_wifi_saved">%1$s сохранена. Телефон скоро подключится.</string>
+    <string name="button_connecting">Подключение…</string>
+    <string name="toast_wifi_permission_denied">Доступ запрещён. Необходимое разрешение для подключения к Wi-Fi не предоставлено.</string>
+    <string name="button_turn_on_wifi">Включите Wi-Fi для подключения</string>
+    <string name="toast_camera_permission_required">Требуется разрешение на использование камеры</string>
+    <string name="toast_no_code_in_image">QR-код на изображении не найден</string>
+    <string name="toast_image_load_failed">Не удалось загрузить изображение</string>
+    <string name="toast_io_error">Что-то пошло не так. Повторите попытку.</string>
+    <string name="button_share">Поделиться</string>
+    <string name="title_share_qr">Поделиться QR-кодом</string>
+    <string name="button_gallery">Галерея</string>
+    <string name="button_create_qr">Создать QR</string>
+</resources>

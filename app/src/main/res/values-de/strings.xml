@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">QR-Scanner</string>
+    <string name="result_page_label">%1$d von %2$d</string>
     <string name="title_result">Ergebnis</string>
     <string name="button_open_link">Link öffnen</string>
     <string name="button_connect_wifi">WLAN verbinden</string>
@@ -20,6 +21,7 @@
     <string name="toast_no_code_in_image">Kein QR-Code im Bild gefunden</string>
     <string name="toast_image_load_failed">Bild konnte nicht geladen werden</string>
     <string name="toast_io_error">Etwas ist schiefgelaufen. Bitte erneut versuchen.</string>
+    <string name="button_share">Teilen</string>
     <string name="title_share_qr">QR-Code teilen</string>
     <string name="button_gallery">Galerie</string>
     <string name="button_create_qr">QR erstellen</string>

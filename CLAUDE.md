@@ -14,7 +14,7 @@ Store and platform rules (permissions, ads, target API): `docs/requirements/plat
 
 ## Commands (run from this folder; PowerShell: `.\gradlew.bat`, bash: `./gradlew`)
 ```
-gradlew testDebugUnitTest                        # all unit tests (app + barcodescanner), 58 today. Before every commit
+gradlew testDebugUnitTest                        # all unit tests (app + barcodescanner), 61 today. Before every commit
 gradlew :app:testDebugUnitTest --tests "*ScanCleanerTest"   # one test class
 gradlew :app:assembleDebug                       # debug APK -> app/build/outputs/apk/debug (uses Google test ad units)
 gradlew :app:installDebug                        # install on the connected device/emulator
@@ -30,7 +30,7 @@ The camera does not exist in unit tests or most emulators: scanning is checked o
 ## Layout
 `app/src/main/java/com/vn/qrscanner/`: `features/scanner/` (camera screen, scan pipeline, `ScanResultActivity`, `result/` pages) · `features/generator/` (QR generator screen) ·
 `utils/` (Wi-Fi, QR type detection, bitmap crops, toasts, preview cache files) · `extensions/` (small Kotlin extensions) · `App.kt` (AdMob init).
-`app/src/main/res/`: `layout/` (one XML per screen/fragment, View Binding), `values*/strings.xml` (en default + de, es, fr, ja), `values-night/`.
+`app/src/main/res/`: `layout/` (one XML per screen/fragment, View Binding), `values*/strings.xml` (en default + de, es, fr, ja, pt, in, ru, ar, tr, ko), `values-night/`.
 `app/src/test/` mirrors the main packages. `barcodescanner/`: `core/` (CameraX view, `CameraFrame`, viewfinder, NV21 rotation) and `zxing/BarcodeDecoder.kt`.
 `store/` (Play listing images + the Python generator), `docs/`, `.claude/skills/`. `app/release/` (built bundles) and `local.properties` are git-ignored.
 
@@ -45,7 +45,7 @@ The camera does not exist in unit tests or most emulators: scanning is checked o
 4. **Threading.** Camera frames arrive on `CameraView`'s analysis executor, accelerometer samples on the sensor thread, pause/resume on the main thread, decodes on `Dispatchers.Default`.
    `ScanViewModel` guards all scan state with its `lock`: hold it while reading or changing `phase`, `session`, jobs and stored frames; never decode or copy a frame inside it.
    Work from an abandoned attempt is dropped by comparing `session`. Suspend code must not swallow `CancellationException`.
-5. **Every visible string is in `strings.xml`** with all five languages (default English + de, es, fr, ja). No literal text in Kotlin or layouts
+5. **Every visible string is in `strings.xml`** with all 11 languages (default English + de, es, fr, ja, pt, in, ru, ar, tr, ko; `in` is Indonesian). No literal text in Kotlin or layouts
    (skill `localization`). Add the key to every `values-*/strings.xml` in the same change.
 6. **Scanned content is private.** Never send it anywhere (no analytics, no network), never log it in release builds (`ScanLog` is debug-only and truncates; Wi-Fi passwords are never logged),
    and keep only the preview crops in the cache dir (`TempPreviewFileUtils`), cleared when the result screen opens. The camera screen shows no ads.
@@ -85,4 +85,4 @@ The camera does not exist in unit tests or most emulators: scanning is checked o
 ## Skills (`.claude/skills/`)
 `feature-docs` (read feature docs before a job, update after, current state only) · `architecture` (where code goes, new screen, new result type) · `clean-code` (Kotlin style, review checklist, refactoring)
 · `scanning` (the camera -> result pipeline and how to tune it) · `result-screens` (result pager, fragments, Wi-Fi flow, toasts, generator) · `testing` (unit tests, device checks, tuning runs)
-· `ads` · `localization` (strings in five languages) · `build-release` (versions, signing, store assets, pre-release checklist).
+· `ads` · `localization` (strings in 11 languages) · `build-release` (versions, signing, store assets, pre-release checklist).

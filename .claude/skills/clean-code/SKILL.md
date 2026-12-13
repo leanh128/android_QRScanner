@@ -29,7 +29,7 @@ Layers and placement: skill `architecture`. Target shape to imitate: `MotionStab
 - [ ] No file > 250 lines newly created, no big file grown; no function > 40 lines.
 - [ ] No magic numbers; tunables are named constants with units and KDoc.
 - [ ] Threading: shared scan state only under `lock`; no decode/copy inside it; stale sessions dropped; cancellation not swallowed.
-- [ ] Every user-visible string is a resource in all five languages (layouts too).
+- [ ] Every user-visible string is a resource in all supported languages (layouts too).
 - [ ] Every new/changed rule, ViewModel or pure helper has a test; `gradlew testDebugUnitTest` is green (quote its summary); lint has no new errors.
 - [ ] No duplicate logic (same code in two places becomes one function); no abstraction for a single use.
 - [ ] No leftover logs, commented-out code, unused imports/params, `!!`, or untracked TODO.

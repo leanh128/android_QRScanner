@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
-import android.util.Log
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
@@ -55,12 +54,11 @@ class QRGeneratorActivity : AppCompatActivity() {
         binding.btnClear.setOnClickListener { binding.etContent.text = null }
         binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
 
-        binding.imgShare.setOnClickListener {
+        binding.btnShare.setOnClickListener {
             try {
                 val generatedFile =
                     File(getExternalFilesDir(null), "$SHARE_DIR/$GENERATED_FILE_NAME")
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    Log.d("leon", "generated file: ${generatedFile.absolutePath}")
                     putExtra(
                         Intent.EXTRA_STREAM,
                         FileProvider.getUriForFile(
@@ -73,9 +71,8 @@ class QRGeneratorActivity : AppCompatActivity() {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 startActivity(Intent.createChooser(shareIntent, getString(R.string.title_share_qr)))
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 Toast.makeText(this, R.string.toast_io_error, Toast.LENGTH_SHORT).show()
-                e.printStackTrace()
             }
         }
     }
@@ -109,7 +106,7 @@ class QRGeneratorActivity : AppCompatActivity() {
         binding.imgQRCode.setImageBitmap(displayBitmap)
         writeImageToFile(displayBitmap)
 
-        binding.imgShare.isVisible = true
+        binding.btnShare.isVisible = true
         binding.imgQRCode.isVisible = true
         Handler(mainLooper).postDelayed({
             binding.contentContainer.scrollToBottom()
@@ -122,15 +119,11 @@ class QRGeneratorActivity : AppCompatActivity() {
         sharedDir.mkdirs()
         val tempFile = File(sharedDir, GENERATED_FILE_NAME)
         tempFile.delete()
-        val out = FileOutputStream(tempFile)
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 100, out)
-        out.flush()
-        out.close()
+        FileOutputStream(tempFile).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it) }
     }
 
     override fun onStop() {
         super.onStop()
-        Log.d("leon", "stop gen")
         window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 

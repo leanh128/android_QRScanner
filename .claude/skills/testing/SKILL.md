@@ -36,7 +36,7 @@ adb logcat -s QrScan            # phases, decode timings, results (debug builds 
 adb logcat -s QrScanFrame:V     # one line per frame: motion change, still time, sharpness
 adb logcat *:E                  # crashes
 ```
-Checklist for a scanner change: single QR; several codes in the frame (all appear, deduplicated, `n / total` shown); a 1D barcode; shaky then steady phone (waits, then scans); out-of-focus view (ignored);
+Checklist for a scanner change: single QR; several codes in the frame (all appear, deduplicated, page indicator shown); a 1D barcode; shaky then steady phone (waits, then scans); out-of-focus view (ignored);
 gallery picture with a code and one without (error toast); flash and camera switch; leave the screen mid-scan and come back; deny camera permission; open the gallery picker and cancel it.
 Checklist for a result change: URL (opens browser), text (search), Wi-Fi with Wi-Fi on and off, permission denied (API 28-29), rotate, back, banner visible and untouched, 20 codes at once (swipe through).
 Test on at least one API 28-29 and one API 30+ device/emulator for Wi-Fi work. Emulators have no real camera: use the virtual scene or the gallery path, and say so.

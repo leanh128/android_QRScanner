@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QR Tarayıcı</string>
+    <string name="result_page_label">%1$d / %2$d</string>
+    <string name="title_result">Sonuç</string>
+    <string name="button_open_link">Bağlantıyı aç</string>
+    <string name="button_connect_wifi">Wi-Fi\'ye bağlan</string>
+    <string name="generate">Oluştur</string>
+    <string name="title_qr_generator">QR Oluşturucu</string>
+    <string name="toast_empty_content">Oluşturulacak bir şey yok</string>
+    <string name="hint_qr_code_generate_hint">İçeriğinizi buraya yazın…</string>
+    <string name="toast_wifi_connected">%1$s ağına bağlandı</string>
+    <string name="toast_wifi_connect_failed">%1$s ağına bağlanılamadı. Parolayı ve sinyali kontrol edin.</string>
+    <string name="toast_wifi_invalid_qr">Bu Wi-Fi QR kodu geçersiz görünüyor</string>
+    <string name="toast_wifi_unsupported_security">Bu Wi-Fi güvenlik türü desteklenmiyor</string>
+    <string name="toast_wifi_saved">%1$s kaydedildi. Telefonunuz birazdan bağlanacak.</string>
+    <string name="button_connecting">Bağlanıyor…</string>
+    <string name="toast_wifi_permission_denied">İzin reddedildi. Wi-Fi\'ye bağlanmak için gereken izin verilmedi.</string>
+    <string name="button_turn_on_wifi">Bağlanmak için Wi-Fi\'yi açın</string>
+    <string name="toast_camera_permission_required">Kamera izni gerekli</string>
+    <string name="toast_no_code_in_image">Görselde QR kodu bulunamadı</string>
+    <string name="toast_image_load_failed">Görsel yüklenemedi</string>
+    <string name="toast_io_error">Bir şeyler ters gitti. Lütfen tekrar deneyin.</string>
+    <string name="button_share">Paylaş</string>
+    <string name="title_share_qr">QR kodunu paylaş</string>
+    <string name="button_gallery">Galeri</string>
+    <string name="button_create_qr">QR oluştur</string>
+</resources>

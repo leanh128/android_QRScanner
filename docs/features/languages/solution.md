@@ -2,7 +2,7 @@
 
 Skill: `.claude/skills/localization/SKILL.md`.
 
-- Files: `app/src/main/res/values/strings.xml` (default, English) and `values-de`, `values-es`, `values-fr`, `values-ja`. The four translations have the same 23 translatable keys as the default file (checked: no missing or extra keys, placeholders match); the default file has one more, `result_page_indicator` (`translatable="false"`, "n / total").
+- Files: `app/src/main/res/values/strings.xml` (default, English) and `values-de`, `values-es`, `values-fr`, `values-ja`, `values-pt`, `values-in` (Indonesian), `values-ru`, `values-ar` (Arabic, right-to-left; layouts use start/end only), `values-tr`, `values-ko`. The ten translations have the same 24 translatable keys as the default file (checked: no missing or extra keys, placeholders match).
 - Keys: app/title/button/hint strings for the scanner, result and generator screens, plus the Wi-Fi texts (`button_connect_wifi`, `button_turn_on_wifi`, `button_connecting`, `toast_wifi_*`).
 - No user text is hard-coded in Kotlin or layouts. The text-result search button uses `@android:string/search_go`, localised by Android.
 - Library resources: `barcodescanner/src/main/res/values*/` hold viewfinder numbers and colors only, no user text.

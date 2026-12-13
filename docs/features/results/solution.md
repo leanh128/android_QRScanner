@@ -5,7 +5,7 @@ How it works now. Skill: `.claude/skills/result-screens/SKILL.md`. Decision reco
 ## Classes
 | Class | Job |
 |---|---|
-| `ScanResultActivity` | Toolbar, `AdView`, `ViewPager2` (`ResultPagerAdapter`: one fragment per `QrCodeType`), page indicator. `showResultActivity(context, items)` is the entry point (Parcelable list in the intent). |
+| `ScanResultActivity` | Toolbar, `AdView`, `ViewPager2` (`ResultPagerAdapter`: one fragment per `QrCodeType`), `PageIndicatorView` (custom view: pill label + one bar segment per page, driven by `ScanResultsViewModel.currentIndex`). `showResultActivity(context, items)` is the entry point (Parcelable list in the intent). |
 | `ScanResultsViewModel` | Pages (`ResultPage(item, type)`) from `SavedStateHandle` extras; current index; list of preview paths. |
 | `ScanResultItem` | Parcelable (`result` text, `previewPath` cache file). |
 | `UrlResultFragment`, `TextResultFragment`, `WifiResultFragment` | One layout/binding each; collect state and events with `repeatOnLifecycle(STARTED)`. |
